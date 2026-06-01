@@ -24,9 +24,9 @@ for (const [registryId, registry] of Object.entries(registriesReport) as [string
   console.log(`Generating registry: ${registryName}`);
   builtinExports.push(registryName, registryConstName);
   builtinOutputs.push(`enum ${registryName} {`);
-  for (const [identifier] of registryEntries) {
+  for (const [identifier, { protocol_id }] of registryEntries) {
     const path = identifier.replace("minecraft:", "");
-    builtinOutputs.push(`\t${toPascalCase(path)} = "${path}",`);
+    builtinOutputs.push(`\t${toPascalCase(path)} = ${protocol_id},`);
   }
   builtinOutputs.push(`}`);
   builtinOutputs.push("");
