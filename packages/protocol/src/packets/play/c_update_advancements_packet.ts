@@ -73,7 +73,7 @@ function decodeDisplayInfo(reader: PacketReader): DisplayInfo {
 	const description = ChatComponentCodec.decode(reader);
 	const icon = ItemStackCodec.decode(reader);
 	const frame = Codecs.varIntEnum(FrameType).decode(reader);
-	const flags = reader.readVarInt();
+	const flags = reader.readInt();
 	const background = (flags & 0b001) !== 0 ? reader.readIdentifier() : null;
 	const showToast = (flags & 0b010) !== 0;
 	const hidden = (flags & 0b100) !== 0;
@@ -94,19 +94,21 @@ function encodeAdvancement(writer: PacketWriter, value: AdvancementData) {
 		writer.writeVarInt(group.length);
 		for (const criterion of group) writer.writeString(criterion);
 	}
+	writer.writeBoolean(false);
 }
 
 function decodeAdvancement(reader: PacketReader): AdvancementData {
 	const parentId = reader.readBoolean() ? reader.readIdentifier() : null;
 	const display = reader.readBoolean() ? decodeDisplayInfo(reader) : null;
-	const requirementsCount = reader.readVarInt();
 	const requirements: string[][] = [];
-	for (let i = 0; i < requirementsCount; i++) {
-		const groupCount = reader.readVarInt();
+	const groupCount = reader.readVarInt();
+	for (let i = 0; i < groupCount; i++) {
 		const group: string[] = [];
-		for (let j = 0; j < groupCount; j++) group.push(reader.readString());
+		const criterionCount = reader.readVarInt();
+		for (let j = 0; j < criterionCount; j++) group.push(reader.readString());
 		requirements.push(group);
 	}
+	reader.readBoolean();
 	return { parentId, display, requirements };
 }
 
@@ -138,6 +140,7 @@ export class ClientboundUpdateAdvancementsPacket extends DripleafPacket {
 					encodeCriterionProgress(writer, criterionProgress);
 				}
 			}
+			writer.writeBoolean(value.showAdvancements);
 		},
 		decode(reader: PacketReader): ClientboundUpdateAdvancementsPacket {
 			const reset = reader.readBoolean();
@@ -160,7 +163,8 @@ export class ClientboundUpdateAdvancementsPacket extends DripleafPacket {
 				}
 				progress.set(id, criteria);
 			}
-			return new ClientboundUpdateAdvancementsPacket(reset, added, removed, progress);
+			const showAdvancements = reader.readBoolean();
+			return new ClientboundUpdateAdvancementsPacket(reset, added, removed, progress, showAdvancements);
 		},
 	});
 
@@ -169,6 +173,7 @@ export class ClientboundUpdateAdvancementsPacket extends DripleafPacket {
 		public added: AdvancementHolderData[],
 		public removed: Identifier[],
 		public progress: Map<Identifier, AdvancementProgress>,
+		public showAdvancements: boolean,
 	) {
 		super();
 	}
