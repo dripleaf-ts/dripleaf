@@ -40,7 +40,7 @@ export const ItemStackCodec = codec<ItemStackType>({
 		if (count <= 0) return ItemStack.Empty
 
 		const kind = Codecs.varIntEnum(ItemType).decode(reader)
-		const patch = DataComponentPatchCodec.decode(reader)
+		const patch = DataComponentPatchCodec.decode(reader);
 
 		return ItemStack.Present(new ItemStackData(kind, count, patch))
 	},
