@@ -65,7 +65,7 @@ export class NbtWriter {
 
       this.writeUnsignedByte(type);
       this.writeString(name);
-      this.writePayload(type, entry);
+      this.writePayloadRaw(type, entry);
     }
 
     this.writeUnsignedByte(NbtTagType.End);
@@ -80,7 +80,56 @@ export class NbtWriter {
         throw new Error("TAG_List can't use TAG_End for its element type");
 
       assertListItemType(value.elementType, item);
-      this.writePayload(value.elementType, item);
+      this.writePayloadRaw(value.elementType, item);
+    }
+  }
+
+  writePayloadRaw(type: Exclude<NbtTagType, NbtTagType.End>, value: NbtValue) {
+    switch (type) {
+      case NbtTagType.Byte:
+        return this.writeByte(assertNumber(type, value));
+      case NbtTagType.Short:
+        return this.writeShort(assertNumber(type, value));
+      case NbtTagType.Int:
+        return this.writeInt(assertNumber(type, value));
+      case NbtTagType.Long:
+        return this.writeLong(assertBigInt(type, value));
+      case NbtTagType.Float:
+        return this.writeFloat(assertNumber(type, value));
+      case NbtTagType.Double:
+        return this.writeDouble(assertNumber(type, value));
+      case NbtTagType.ByteArray:
+        return this.writeByteArray(assertUint8Array(type, value));
+      case NbtTagType.String:
+        return this.writeString(assertString(type, value));
+      case NbtTagType.List: {
+        const list = assertList(type, value);
+        const et = list.elementType as Exclude<NbtTagType, NbtTagType.End>;
+        this.writeUnsignedByte(et);
+        this.writeInt(list.items.length);
+        for (const item of list.items) {
+          assertListItemType(et, item);
+          this.writePayloadRaw(et, item);
+        }
+        return;
+      }
+      case NbtTagType.Compound: {
+        const compound = assertCompound(type, value);
+        for (const [name, entry] of Object.entries(compound)) {
+          const et = getTagType(entry);
+          if (et === NbtTagType.End)
+            throw new Error(`Couldn't get TAG_End right for compound entry "${name}"`);
+          this.writeUnsignedByte(et);
+          this.writeString(name);
+          this.writePayloadRaw(et, entry);
+        }
+        this.writeUnsignedByte(NbtTagType.End);
+        return;
+      }
+      case NbtTagType.IntArray:
+        return this.writeIntArray(assertNumberArray(type, value));
+      case NbtTagType.LongArray:
+        return this.writeLongArray(assertBigIntArray(type, value));
     }
   }
 
