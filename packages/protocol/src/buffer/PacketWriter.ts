@@ -189,7 +189,7 @@ export class PacketWriter {
   writeNbt(value: Omit<NbtTag, "name">) {
     this.writeUnsignedByte(value.type);
     const nbtWriter = new NbtWriter();
-    nbtWriter.writePayload(value.type, value.value);
+    nbtWriter.writePayloadRaw(value.type, value.value);
     this.writeBytes(nbtWriter.finish());
   }
 

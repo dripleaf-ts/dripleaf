@@ -1,5 +1,5 @@
 import type { NbtTag } from "@dripleaf/nbt";
-import type { Identifier } from "@dripleaf/registry";
+import type { Identifier, Registry } from "@dripleaf/registry";
 import type { UUID } from "node:crypto";
 import type { Vec3 } from "vec3";
 import type { PacketReader } from "./PacketReader";
@@ -60,25 +60,67 @@ export const Codecs = {
   },
   varIntEnum<TEnum extends EnumLike>(enumObject: TEnum): Codec<EnumValue<TEnum>> {
     const values = getEnumValues(enumObject);
+    const indexToValue = new Map<number, EnumValue<TEnum>>();
     const valueToIndex = new Map<string | number, number>();
 
     for (let index = 0; index < values.length; index++) {
       const value = values[index];
-      if (typeof value === "string" || typeof value === "number")
+      if (typeof value === "string" || typeof value === "number") {
+        indexToValue.set(index, value);
         valueToIndex.set(value, index);
+      }
+    }
+
+    const allNumeric = values.every(v => typeof v === "number");
+    if (allNumeric) {
+      return primitive<EnumValue<TEnum>>((writer, value) => {
+        writer.writeVarInt(value as number);
+      }, reader => {
+        const raw = reader.readVarInt();
+        const value = indexToValue.get(raw);
+        if (value === undefined)
+          throw new Error(`Unknown enum index: ${raw}`);
+        return value as EnumValue<TEnum>;
+      });
     }
 
     return primitive<EnumValue<TEnum>>((writer, value) => {
-      const encoded = valueToIndex.get(value as string | number);
-      if (encoded === undefined)
-        throw new Error(`Unknown enum value: ${String(value)}`);
-      writer.writeVarInt(encoded);
+      if (typeof value === "number") {
+        writer.writeVarInt(value);
+      } else {
+        writer.writeIdentifier(value);
+      }
     }, reader => {
-      const index = reader.readVarInt();
-      const value = values[index];
+      const raw = reader.readVarInt();
+      const value = indexToValue.get(raw);
       if (value === undefined)
-        throw new Error(`Unknown enum index: ${index}`);
+        throw new Error(`Unknown enum index: ${raw}`);
       return value as EnumValue<TEnum>;
+    });
+  },
+  registryEnum<TEnum extends EnumLike>(enumObject: TEnum): Codec<EnumValue<TEnum>> {
+    const values = getEnumValues(enumObject);
+    const indexToValue = new Map<number, EnumValue<TEnum>>();
+
+    for (let index = 0; index < values.length; index++) {
+      const value = values[index];
+      if (typeof value === "number") {
+        indexToValue.set(value, value as unknown as EnumValue<TEnum>);
+      }
+    }
+
+    return primitive<EnumValue<TEnum>>((writer, value) => {
+      if (typeof value === "number") {
+        writer.writeVarInt(value);
+      } else {
+        throw new Error(`Registry enum requires numeric value, got string: ${String(value)}`);
+      }
+    }, reader => {
+      const raw = reader.readVarInt();
+      const value = indexToValue.get(raw);
+      if (value === undefined)
+        throw new Error(`Unknown registry enum value: ${raw}`);
+      return value;
     });
   },
   byteEnum<TEnum extends EnumLike>(enumObject: TEnum): Codec<EnumValue<TEnum>> {
