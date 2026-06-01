@@ -2,8 +2,13 @@
   "extends": "../tsconfig.json",
   "compilerOptions": {
     "baseUrl": "./",
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
     "paths": {
-      "../packages/*": ["../packages/*/src/index.ts"]
+      "@dripleaf/protocol": ["../packages/protocol/src/index.ts"],
+      "@dripleaf/protocol/*": ["../packages/protocol/src/*"],
+      "@dripleaf/inventory": ["../packages/inventory/src/index.ts"],
+      "@dripleaf/inventory/*": ["../packages/inventory/src/*"]
     }
   },
   "include": ["*.ts"],
