@@ -32,12 +32,16 @@ export class EntityPlugin implements ClientPlugin {
       }
     })
 
-    conn.onPacket(play.ClientboundSetEntityDataPacket, (packet) => {
+conn.onPacket(play.ClientboundSetEntityDataPacket, (packet) => {
       const entity = ctx.entities.get(packet.entityId)
       if (!entity) return
-      const newMetadata = decodeMetadata(new PacketReader(packet.packedItems))
-      for (const [key, value] of newMetadata) {
-        entity.metadata.set(key, value)
+      try {
+        const newMetadata = decodeMetadata(new PacketReader(packet.packedItems))
+        for (const [index, entry] of newMetadata) {
+          entity.metadata.set(index, entry)
+        }
+      } catch (e) {
+        console.warn(`Failed to decode entity metadata for ${packet.entityId}: ${(e as Error).message}`)
       }
     })
 
