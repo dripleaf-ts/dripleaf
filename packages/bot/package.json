@@ -1,0 +1,75 @@
+{
+  "name": "dripleaf",
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./packets": {
+      "types": "./src/packets.ts",
+      "default": "./src/packets.ts"
+    },
+    "./codec": {
+      "types": "./src/codec.ts",
+      "default": "./src/codec.ts"
+    },
+    "./protocol": {
+      "types": "./src/protocol.ts",
+      "default": "./src/protocol.ts"
+    },
+    "./world": {
+      "types": "./src/world-api.ts",
+      "default": "./src/world-api.ts"
+    },
+    "./entities": {
+      "types": "./src/entities-api.ts",
+      "default": "./src/entities-api.ts"
+    },
+    "./inventory": {
+      "types": "./src/inventory-api.ts",
+      "default": "./src/inventory-api.ts"
+    },
+    "./physics": {
+      "types": "./src/physics.ts",
+      "default": "./src/physics.ts"
+    },
+    "./commands": {
+      "types": "./src/commands.ts",
+      "default": "./src/commands.ts"
+    },
+    "./swarm": {
+      "types": "./src/swarm.ts",
+      "default": "./src/swarm.ts"
+    },
+    "./local": {
+      "types": "./src/local.ts",
+      "default": "./src/local.ts"
+    }
+  },
+  "dependencies": {
+    "@dripleaf/auth": "workspace:*",
+    "@dripleaf/client": "workspace:*",
+    "@dripleaf/protocol": "workspace:*",
+    "@dripleaf/registry": "workspace:*",
+    "@dripleaf/codec": "workspace:*"
+  },
+  "license": "MIT",
+  "sideEffects": false,
+  "files": [
+    "src"
+  ],
+  "description": "A typed Minecraft bot framework",
+  "engines": {
+    "bun": ">=1.4.5"
+  },
+  "author": "Khao",
+  "keywords": [
+    "minecraft",
+    "bot",
+    "protocol",
+    "typescript",
+    "dripleaf"
+  ]
+}

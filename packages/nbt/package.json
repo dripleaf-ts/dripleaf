@@ -1,0 +1,31 @@
+{
+  "name": "@dripleaf/nbt",
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "dependencies": {
+    "@dripleaf/codec": "workspace:*"
+  },
+  "license": "MIT",
+  "sideEffects": false,
+  "files": [
+    "src"
+  ],
+  "description": "NBT tags and conversion",
+  "engines": {
+    "bun": ">=1.4.5"
+  },
+  "author": "Khao",
+  "keywords": [
+    "minecraft",
+    "bot",
+    "protocol",
+    "typescript",
+    "dripleaf"
+  ]
+}

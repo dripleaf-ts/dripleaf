@@ -1,0 +1,32 @@
+{
+  "name": "@dripleaf/client",
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "dependencies": {
+    "@dripleaf/auth": "workspace:*",
+    "@dripleaf/protocol": "workspace:*"
+  },
+  "license": "MIT",
+  "sideEffects": false,
+  "files": [
+    "src"
+  ],
+  "description": "Minecraft connection state machine, events and plugins",
+  "engines": {
+    "bun": ">=1.4.5"
+  },
+  "author": "Khao",
+  "keywords": [
+    "minecraft",
+    "bot",
+    "protocol",
+    "typescript",
+    "dripleaf"
+  ]
+}

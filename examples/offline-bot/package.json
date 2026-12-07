@@ -1,0 +1,10 @@
+{
+  "name": "@dripleaf/example-offline-bot",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@dripleaf/auth": "workspace:*",
+    "dripleaf": "workspace:*"
+  }
+}

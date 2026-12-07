@@ -1,0 +1,134 @@
+import { describe, expect, test } from "bun:test"
+import { blockByName, type SendablePacket } from "@dripleaf/protocol"
+import { ChestBlock, ContainerBlock, WorkstationBlock, World } from "../packages/bot/src/world"
+import type { Chunk } from "../packages/bot/src/chunk"
+
+describe("typed world actions", () => {
+  test("only screen-opening blocks expose open and send immediately", () => {
+    const world = new World()
+    world.chunks.set("0,0", { getBlockState: () => blockByName("chest")!.min } as unknown as Chunk)
+    const sent: SendablePacket[] = []
+    world.setConnection(
+      (packet) => sent.push(packet),
+      () => 42,
+    )
+
+    const block = world.getBlock(0, 64, 0)
+
+    expect(block).toBeInstanceOf(ContainerBlock)
+    if (!(block instanceof ContainerBlock)) throw new Error("chest was not specialized")
+    block.open()
+    expect(sent).toHaveLength(1)
+    expect(sent[0]?.name).toBe("use_item_on")
+    expect(sent[0]?.data).toMatchObject({ location: { x: 0, y: 64, z: 0 }, sequence: 42 })
+  })
+
+  test("ordinary blocks do not expose open", () => {
+    const world = new World()
+    world.chunks.set("0,0", { getBlockState: () => blockByName("stone")!.min } as unknown as Chunk)
+
+    expect("open" in world.getBlock(0, 64, 0)!).toBe(false)
+  })
+
+  test("specializes every dyed shulker box, chests, and workstations", () => {
+    const world = new World()
+    let blockName = "chest"
+    world.chunks.set("0,0", { getBlockState: () => blockByName(blockName)!.min } as unknown as Chunk)
+    expect(world.getBlock(0, 64, 0)).toBeInstanceOf(ChestBlock)
+    blockName = "crafting_table"
+    expect(world.getBlock(0, 64, 0)).toBeInstanceOf(WorkstationBlock)
+    for (const color of [
+      "white",
+      "orange",
+      "magenta",
+      "light_blue",
+      "yellow",
+      "lime",
+      "pink",
+      "gray",
+      "light_gray",
+      "cyan",
+      "purple",
+      "blue",
+      "brown",
+      "green",
+      "red",
+      "black",
+    ]) {
+      blockName = `${color}_shulker_box`
+      expect(world.getBlock(0, 64, 0)).toBeInstanceOf(ContainerBlock)
+    }
+    expect(world.getBlock(0, 64, 0)?.attached).toBe(false)
+  })
+
+  test("forwards exact interaction options", () => {
+    const world = new World()
+    world.chunks.set("0,0", { getBlockState: () => blockByName("stone")!.min } as unknown as Chunk)
+    const sent: SendablePacket[] = []
+    world.setConnection(
+      (packet) => sent.push(packet),
+      () => 42,
+    )
+    const block = world.getBlock(2, 64, 3)!
+    block.place({
+      face: 5,
+      hand: 1,
+      cursor: { x: 0.1, y: 0.9, z: 0.4 },
+      insideBlock: true,
+      worldBorderHit: true,
+      sequence: 13,
+    })
+    expect(block.attached).toBe(true)
+    expect(sent[0]?.data).toEqual({
+      location: { x: 2, y: 64, z: 3 },
+      direction: 5,
+      hand: 1,
+      cursorX: 0.1,
+      cursorY: 0.9,
+      cursorZ: 0.4,
+      insideBlock: true,
+      worldBorderHit: true,
+      sequence: 13,
+    })
+  })
+
+  test("block actions send each requested action and share the world sequence", () => {
+    const world = new World()
+    world.chunks.set("0,0", { getBlockState: () => blockByName("stone")!.min } as unknown as Chunk)
+    const sent: SendablePacket[] = []
+    let sequence = 0
+    world.setConnection(
+      (packet) => sent.push(packet),
+      () => ++sequence,
+    )
+    const block = world.getBlock(2, 64, 3)!
+
+    block.startDigging(2)
+    block.finishDigging(2)
+    block.abortDigging(2)
+    block.place(5, 1)
+
+    expect(sent.map((packet) => packet.name)).toEqual([
+      "player_action",
+      "player_action",
+      "player_action",
+      "use_item_on",
+    ])
+    expect(sent.map((packet) => packet.data)).toEqual([
+      { status: 0, location: { x: 2, y: 64, z: 3 }, face: 2, sequence: 1 },
+      { status: 3, location: { x: 2, y: 64, z: 3 }, face: 2, sequence: 2 },
+      { status: 1, location: { x: 2, y: 64, z: 3 }, face: 2, sequence: 3 },
+      {
+        hand: 1,
+        location: { x: 2, y: 64, z: 3 },
+        direction: 5,
+        cursorX: 0.5,
+        cursorY: 0.5,
+        cursorZ: 0.5,
+        insideBlock: false,
+        worldBorderHit: false,
+        sequence: 4,
+      },
+    ])
+  })
+})

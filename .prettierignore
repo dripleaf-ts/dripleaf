@@ -1,0 +1,7 @@
+node_modules
+dist
+bun.lock
+packages/chat/src/language.ts
+packages/registry/src
+coverage
+docs/api

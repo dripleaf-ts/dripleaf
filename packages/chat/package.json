@@ -1,0 +1,28 @@
+{
+  "name": "@dripleaf/chat",
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "license": "MIT",
+  "sideEffects": false,
+  "files": [
+    "src"
+  ],
+  "description": "Chat components and translation data",
+  "engines": {
+    "bun": ">=1.4.5"
+  },
+  "author": "Khao",
+  "keywords": [
+    "minecraft",
+    "bot",
+    "protocol",
+    "typescript",
+    "dripleaf"
+  ]
+}

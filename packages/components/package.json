@@ -1,0 +1,33 @@
+{
+  "name": "@dripleaf/components",
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "dependencies": {
+    "@dripleaf/codec": "workspace:*",
+    "@dripleaf/nbt": "workspace:*",
+    "@dripleaf/registry": "workspace:*"
+  },
+  "license": "MIT",
+  "sideEffects": false,
+  "files": [
+    "src"
+  ],
+  "description": "Item stacks and data components",
+  "engines": {
+    "bun": ">=1.4.5"
+  },
+  "author": "Khao",
+  "keywords": [
+    "minecraft",
+    "bot",
+    "protocol",
+    "typescript",
+    "dripleaf"
+  ]
+}

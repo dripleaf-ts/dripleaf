@@ -1,0 +1,43 @@
+{
+  "name": "@dripleaf/protocol",
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./packets": {
+      "types": "./src/packets/index.ts",
+      "default": "./src/packets/index.ts"
+    },
+    "./payloads": {
+      "types": "./src/packet-payloads.ts",
+      "default": "./src/packet-payloads.ts"
+    }
+  },
+  "dependencies": {
+    "@dripleaf/codec": "workspace:*",
+    "@dripleaf/nbt": "workspace:*",
+    "@dripleaf/chat": "workspace:*",
+    "@dripleaf/registry": "workspace:*",
+    "@dripleaf/components": "workspace:*"
+  },
+  "license": "MIT",
+  "sideEffects": false,
+  "files": [
+    "src"
+  ],
+  "description": "Minecraft protocol packets and port",
+  "engines": {
+    "bun": ">=1.4.5"
+  },
+  "author": "Khao",
+  "keywords": [
+    "minecraft",
+    "bot",
+    "protocol",
+    "typescript",
+    "dripleaf"
+  ]
+}

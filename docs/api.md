@@ -1,0 +1,264 @@
+# Dripleaf Bot API
+
+Complete reference for the `dripleaf` package (Bot + Client). For setup, see the [README](../README.md). For plugin mechanics, see [plugins.md](plugins.md).
+
+Everything here is synchronous and low-level: actions send protocol intent and return immediately. They never wait for the server to confirm. Observe events and world state to decide what happened.
+
+## createBot(options)
+
+Creates a bot. Does not connect — call `bot.connect()`.
+
+```ts
+import { createBot } from "dripleaf"
+
+const bot = createBot({
+  host: "localhost", // required
+  port: 25565, // default 25565
+  username: "MyBot", // offline name; ignored when auth is given
+  auth: "MyBot", // string = offline username, or an AuthProvider
+  plugins: [], // Plugin<Bot>[] loaded at construction
+  physics: true, // default true; false disables physics simulation (tick loop still runs)
+  autoPhysics: true, // default true; start the 20 Hz tick loop on spawn
+  connectTimeout: 30000, // ms, includes auth; unset = no timeout
+  locale: "en_US",
+  viewDistance: 8,
+  chatSigning: true, // default on for account-backed auth; false disables
+  chatSessionRefresh: true,
+  autoTransferReconnect: false, // reconnect automatically on transfer packets
+  transferIntent: 3, // handshake next-state for transfer reconnects (3 = configuration, vanilla transfer fast path; 2 = login)
+})
+```
+
+With Microsoft auth, pass `auth: new MicrosoftAuth({ cacheFile, onDeviceCode })`.
+
+## Connection
+
+### bot.connect() → Promise<AuthProfile>
+
+Connects and resolves with the profile (`{ username, uuid, accessToken? }`) once the bot spawns. Rejects on disconnect/kick/timeout. Safe to call again after `quit()`.
+
+### bot.quit(reason = "quit")
+
+Disconnects, stops physics, unloads plugins. Safe to call when already disconnected.
+
+### bot.queryEntityTags(entityId) / bot.queryBlockEntityTags(position) → Promise<NbtValue>
+
+Asks the server for the entity/block-entity NBT. Resolves with the returned tag (rejects after 15s or on disconnect).
+
+## Events
+
+Subscribe with `bot.on(event, listener)`, `bot.once(event, listener)`, or `bot.listen(event, listener)` (returns an unsubscribe function). `bot.off(event, listener)` unsubscribes. Listeners that throw emit `pluginError` (and `error`) without breaking other listeners.
+
+| Event                                                                                        | Payload                                               | Description                                                                      |
+| -------------------------------------------------------------------------------------------- | ----------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `spawn`                                                                                      | `{ entityId, dimension, ...login }`                   | Bot entered play state                                                           |
+| `position`                                                                                   | `PositionUpdate`                                      | Server teleport (absolute or resolved relative)                                  |
+| `respawn`                                                                                    | `{ worldState, copyMetadata }`                        | Dimension change / respawn                                                       |
+| `chunk` / `unloadChunk`                                                                      | `ChunkData` / `{ x, z }`                              | Chunk loaded / unloaded                                                          |
+| `updateLight`                                                                                | `UpdateLight`                                         | Partial light update for a chunk                                                 |
+| `blockChange` / `multiBlockChange`                                                           | `{ position, stateId }` / section update              | Block(s) changed                                                                 |
+| `blockChangedAck`                                                                            | `{ sequence }`                                        | Server acked a block prediction                                                  |
+| `message`                                                                                    | `{ text, component, kind, senderName?, senderUuid? }` | Any chat line; `kind` is `chat`/`system`/`actionbar`                             |
+| `chat`                                                                                       | `{ username, message }`                               | Player chat (mineflayer-style)                                                   |
+| `chatSessionReady`                                                                           | `{ sessionId }`                                       | Server accepted our signed-chat session; safe to send signed chat                |
+| `playerInfo` / `playerRemove`                                                                | player update / `{ players }`                         | Tab list changes                                                                 |
+| `health`                                                                                     | `{ health, food, saturation }`                        | Vitals changed                                                                   |
+| `death`                                                                                      | `{ message, playerId }`                               | A player died (check `playerId` against `bot.entityId`)                          |
+| `experience`                                                                                 | `{ progress, level, total }`                          | XP changed                                                                       |
+| `abilities`                                                                                  | `{ flags, flyingSpeed, walkingSpeed }`                | Server-side abilities (flying syncs automatically)                               |
+| `gameState`                                                                                  | `{ reason, value }`                                   | 3 = gamemode change, 5 = immediate respawn                                       |
+| `time`                                                                                       | `{ gameTime, clocks }`                                | World time                                                                       |
+| `spawnPosition`                                                                              | `{ dimension, location, yaw, pitch }`                 | Default spawn point                                                              |
+| `spawnEntity` / `entityDestroy`                                                              | add-entity data / `{ entityIds }`                     | Entity lifecycle                                                                 |
+| `entityMove` / `entityTeleport` / `entityVelocity`                                           | move data                                             | Entity motion (deltas in blocks)                                                 |
+| `entityPositionSync`                                                                         | sync packet                                           | Authoritative entity position (incl. self)                                       |
+| `entityMetadata`                                                                             | `{ entityId, entries }`                               | Metadata changed (`entries` null if undecodable)                                 |
+| `playerLookAt`                                                                               | look-at packet                                        | Server turned our view (applied to physics)                                      |
+| `hurtAnimation` / `damageEvent`                                                              | packet data                                           | Damage taken/dealt (also stored: `bot.lastHurtAnimation`, `bot.lastDamageEvent`) |
+| `animate` / `entityEvent` / `itemPickup`                                                     | packet data                                           | Entity animation/status/pickup events                                            |
+| `rotateHead` / `passengers` / `entityLink`                                                   | packet data                                           | Head yaw, riders, leashes                                                        |
+| `mountScreenOpen`                                                                            | `{ containerId, inventoryColumns, entityId }`         | Horse inventory screen opened (`bot.mountScreenEntityId`)                        |
+| `setCamera`                                                                                  | `{ cameraId }`                                        | Spectator camera entity (also `bot.cameraEntityId`)                              |
+| `vehicleMove` / `minecartMove`                                                               | vehicle sync data                                     | Server corrections for ridden vehicles / remote minecarts                        |
+| `openBook`                                                                                   | `{ hand }`                                            | Book opened                                                                      |
+| `openScreen` / `containerClose` / `containerData`                                            | window data                                           | Container lifecycle (`bot.openContainer`)                                        |
+| `inventory` / `slot` / `playerInventory` / `cursorItem` / `heldSlot`                         | slot data                                             | Inventory sync (slot −1 = cursor)                                                |
+| `merchantOffers`                                                                             | offers packet                                         | Villager offers (copied onto the open `Villager`)                                |
+| `recipeBookAdd` / `recipeBookRemove` / `recipeBookSettings`                                  | book data                                             | Recipe book (`bot.recipeBook`)                                                   |
+| `updateRecipes`                                                                              | `{ itemSets, stonecutter }`                           | Datapack/stonecutter recipes (`bot.recipeBook.updateRecipesData`)                |
+| `advancements` / `advancementTab`                                                            | packet data                                           | Advancement progress (`bot.advancements`)                                        |
+| `stats`                                                                                      | `{ stats }`                                           | Statistics (`bot.statistics`)                                                    |
+| `scoreboardObjective` / `scoreboardScore` / `scoreboardDisplay` / `scoreboardReset` / `team` | packet data                                           | Scoreboard (`bot.scoreboard`)                                                    |
+| `bossBar`                                                                                    | bar data                                              | Boss bars (`bot.bossBars`)                                                       |
+| `tabList` / `title` / `subtitle` / `titlesAnimation` / `clearTitles`                         | packet data                                           | HUD text                                                                         |
+| `worldBorder`                                                                                | border state                                          | World border (`bot.worldBorder`, incl. lerp fields)                              |
+| `sound` / `soundEntity` / `stopSound`                                                        | packet data                                           | Sounds (`bot.worldEvents`, resolved names + active-sound pruning)                |
+| `particles` / `explosion` / `blockEvent` / `levelEvent`                                      | packet data                                           | World feedback (`bot.worldEvents`)                                               |
+| `tickingState` / `tickingStep`                                                               | packet data                                           | /tick state                                                                      |
+| `attributes` / `mobEffect` / `removeMobEffect` / `equipment`                                 | packet data                                           | Self entity state (attack/movement speed derived)                                |
+| `cooldown`                                                                                   | `{ group, duration }`                                 | Item cooldown started (`bot.itemCooldowns`: group → expiry epoch ms)             |
+| `blockDestruction` / `projectilePower`                                                       | packet data                                           | Crack progress / projectile charge                                               |
+| `waypoint`                                                                                   | waypoint packet                                       | Locator-bar waypoint add/update/remove (`bot.waypoints`)                         |
+| `gameRuleValues` / `changeDifficulty` / `lowDiskSpaceWarning`                                | packet data                                           | Server rules (`bot.gameRules`, `bot.difficulty`)                                 |
+| `customPayload`                                                                              | `{ identifier, data }`                                | Plugin-channel message from server                                               |
+| `openSignEditor`                                                                             | `{ position, slot }`                                  | Sign editor opened (slot 0 = front)                                              |
+| `dialog`                                                                                     | `Dialog \| null`                                      | Dialog shown/cleared (`bot.flows.dialogs`)                                       |
+| `resourcePack`                                                                               | `ResourcePackInfo`                                    | Pack pushed (auto-accepted; not downloaded)                                      |
+| `commands`                                                                                   | command tree packet                                   | Server command tree (`bot.commandRegistry`)                                      |
+| `commandSuggestions`                                                                         | `{ id, suggestions }`                                 | Raw suggestion response                                                          |
+| `tags`                                                                                       | tags packet                                           | Tag sync applied                                                                 |
+| `registry`                                                                                   | registry packet                                       | Registry sync                                                                    |
+| `configurationStart` / `configurationEnd`                                                    | —                                                     | Reconfiguration phase boundaries                                                 |
+| `keepAlive`                                                                                  | `{ id }`                                              | Echoed automatically                                                             |
+| `compression` / `encrypted`                                                                  | threshold / —                                         | Transport upgrades                                                               |
+| `login`                                                                                      | profile                                               | Authenticated                                                                    |
+| `packet`                                                                                     | `{ name, state, id, data, payload }`                  | Every decoded packet (raw fallback for unknown)                                  |
+| `packetError`                                                                                | `{ state, id, error, payload }`                       | A packet failed to decode/handle                                                 |
+| `pluginError`                                                                                | `{ error, event }`                                    | A listener or plugin cleanup threw                                               |
+| `error`                                                                                      | `Error`                                               | Connection/internal errors (also covers listener throws)                         |
+| `kick`                                                                                       | `{ reason, text }`                                    | Server kicked us                                                                 |
+| `end`                                                                                        | `{ reason? }`                                         | Connection closed                                                                |
+| `transfer` / `reconnect`                                                                     | `{ host, port }`                                      | Transfer packet / auto-reconnect starting                                        |
+
+The `packet` event emits decoded packet _instances_ for known packets (raw info objects for unknown ones) — narrow with `instanceof` for typed payloads.
+
+## Properties
+
+| Property                                                         | Description                                                                                                                                                               |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bot.world`                                                      | `World`: chunk map + block/biome/light lookups                                                                                                                            |
+| `bot.physics`                                                    | Player physics state (`position`, `velocity`, `yaw`, `pitch`, `onGround`, `fallFlying`, `flying`, `noclip`, `airSupply`, ...). Frozen while the current chunk is unloaded |
+| `bot.inventory`                                                  | Player inventory: `slots` (46, menu-indexed), `selectedSlot`, `cursor`, `windows`, `stateIds`, `data`                                                                     |
+| `bot.openContainer`                                              | Currently open container `{ containerId, menuType, title }` or undefined                                                                                                  |
+| `bot.entities`                                                   | Tracked entities by runtime id (`Map<number, Entity>`)                                                                                                                    |
+| `bot.entityViews`                                                | Rich entity views (`byId(id)`, `all`) with metadata/equipment/effects                                                                                                     |
+| `bot.entityState` / `bot.entityTracking`                         | Raw per-entity state stores                                                                                                                                               |
+| `bot.heldItem` / `bot.heldItemName`                              | Selected hotbar stack (falls back to main-hand equipment)                                                                                                                 |
+| `bot.position`                                                   | Feet position (kept in sync with physics)                                                                                                                                 |
+| `bot.entityId`, `bot.profile`, `bot.username`                    | Own identity                                                                                                                                                              |
+| `bot.health` / `bot.food` / `bot.saturation` / `bot.dead`        | Vitals (`dead` is derived from health ≤ 0)                                                                                                                                |
+| `bot.experienceLevel` / `experienceProgress` / `totalExperience` | XP state                                                                                                                                                                  |
+| `bot.gameMode`                                                   | `"survival" \| "creative" \| "adventure" \| "spectator"` (synced from login, game events, player info, respawn)                                                           |
+| `bot.dimension` / `bot.worldName`                                | Current dimension                                                                                                                                                         |
+| `bot.spawnPosition`                                              | Last server-sent default spawn                                                                                                                                            |
+| `bot.cameraEntityId` / `bot.mountScreenEntityId`                 | Spectator camera / horse screen entity                                                                                                                                    |
+| `bot.chatSessionReady`                                           | Whether the server accepted our chat session                                                                                                                              |
+| `bot.waypoints` / `bot.gameRules` / `bot.difficulty`             | Server-sent waypoint/rule/difficulty state                                                                                                                                |
+| `bot.maps`                                                       | `Map<mapId, MapState>` (128×128 color buffer + decorations)                                                                                                               |
+| `bot.recipeBook`                                                 | Recipe book entries + settings (`place(id)`, `findSmeltingRecipes`, ...)                                                                                                  |
+| (villager).offers                                                | Per-villager trade offers/state — see Entities                                                                                                                            |
+| `bot.scoreboard` / `bot.statistics` / `bot.advancements`         | Scoreboard, stats counters, advancement progress                                                                                                                          |
+| `bot.environment`                                                | World clocks, time, weather, ticking state                                                                                                                                |
+| `bot.worldEvents`                                                | Recent sounds/particles/explosions/block events (capped history, `activeSounds` pruned by stop packets)                                                                   |
+| `bot.blockPrediction`                                            | Block-change predictions (`predictDig`, `predictPlace`, `ack`)                                                                                                            |
+| `bot.combat`                                                     | Attack cooldown state (`attackSpeed` synced from server attributes)                                                                                                       |
+| `bot.controls`                                                   | Current control states (`forward`, `backward`, `left`, `right`, `jump`, `sprint`, `sneak`)                                                                                |
+| `bot.itemTags`                                                   | Synced item tags (+ shared `defaultItemTags` kept in sync)                                                                                                                |
+| `bot.itemCooldowns`                                              | Item cooldown groups → expiry epoch ms                                                                                                                                    |
+| `bot.connection`                                                 | Raw typed transport: `bot.connection.send(packet)`                                                                                                                        |
+| `bot.flows`                                                      | Cookies, resource packs, dialogs, server links, transfer                                                                                                                  |
+| `bot.plugins`                                                    | Loaded plugins                                                                                                                                                            |
+| `bot.state`                                                      | Protocol state (`handshaking`/`login`/`configuration`/`play`)                                                                                                             |
+| `bot.flyingSpeed` / `bot.walkingSpeed`                           | Last server-sent ability speeds                                                                                                                                           |
+
+## Chat and commands
+
+- `bot.chat(message)` — sends chat, or a command when it starts with `/`. Signed automatically when a chat session is ready (unsigned before that, without consuming the chain).
+- `bot.signChatMessage(message)` — low-level: returns the signed fields without sending (consumes a chain index — prefer `chat()`).
+- `bot.refreshChatSession()` — force-refresh the managed chat certificate.
+- `bot.enableChatSigning(session?)` — take manual control of chat signing with your own `ChatSession`.
+- `bot.sendChatSessionUpdate()` — re-send the current session to the server.
+- `bot.requestCommandSuggestions(text)` → `Promise<string[]>` — server-authoritative tab completion (15s timeout). `bot.suggestCommands(text)` uses the local command tree instead.
+- `bot.parseCommand(input)` / `bot.commandRegistry` — parse against the server's command tree.
+
+## Movement and physics
+
+The bot ticks at 20 Hz by default (`physics: false` disables simulation but keeps tick-end packets; `autoPhysics: false` stops the loop until `bot.startPhysics()`).
+
+- `bot.setControlState(name, state)` — `forward|backward|left|right|jump|sprint|sneak`. Sent immediately as a player-input packet.
+- `bot.clearControlStates()`
+- `bot.look(yaw, pitch)` / `bot.lookAt(point)` — set view (pitch clamped to ±90).
+- `bot.setFlying(flying)` — creative flight toggle (spectator always flies). Jump = up, sneak = down while flying.
+- `bot.startFallFlying()` → `boolean` — start gliding if airborne (also clears automatically on landing).
+- `bot.teleportToEntity(uuid)` / `bot.spectate(entityId | null)` — spectator camera actions (spectator gamemode).
+
+While riding, player walking is replaced by vehicle handling: boats simulate locally (`tickBoat`), minecarts and living mounts follow the server-tracked position, horses jump with the vanilla charge sequence (hold jump, release). Note: dedicated 26.3 servers currently never execute horse jumps (server-side regression in Mojang's build — affects vanilla clients too).
+
+## Blocks
+
+`bot.blockAt(x, y, z)` or `bot.blockAt({ x, y, z })` → `Block | null` (null when the chunk isn't loaded). `bot.blockAtCursor(distance?)` raycasts from view. Every block has:
+
+- `position`, `stateId`, `name`, `solid`, `x`, `y`, `z`
+- `startDigging(face = 1)`, `finishDigging(face = 1)`, `abortDigging(face = 1)` — send one action each; you own dig timing and swings
+- `use(options?)` — interact (right-click). Options: `{ face, hand, cursor, insideBlock, worldBorderHit, sequence }`, or positional `use(face, hand)`.
+- `place(options?)` — place the held item against this block (same options)
+- `open(options?)` — only on `OpenableBlock` (`ContainerBlock`, `ChestBlock`, `WorkstationBlock` subclasses returned for those blocks)
+
+`bot.world` additionally: `getBlock`, `getBiome`, `getSkyLight`, `getBlockLight`, `getLightLevel` (max of both; `null` when unloaded/out of range), `isLoadedAt`, `loadChunk`/`unloadChunk`, `getBlockEntity`/`setBlockEntity`, `applyLightUpdate`.
+
+## Entities
+
+- `bot.entity(id)` → tracked `Entity` or undefined. Entities expose `id`, `type`, `position`, `yaw`, `pitch`, `velocity`, `metadata`, and (when attached) `attack()` and `interact({ hand, offset, sneaking })`.
+- `Villager` (villagers and wandering traders alike) adds `open(options)` (merchant GUI) plus the trading API below. Plain entities have no `open`.
+- `bot.entities.get(id)?.attack()` / `.interact()` — attack/interact by id.
+- `bot.entityViews.byId(id)` — rich view: typed metadata fields (`health`, `pose`, ...), `equipment`, `effects`, `attributes`, `passengers`, `vehicle`, `headYaw`, `isPlayer`, `isAlive`, `distanceTo()`. Views also delegate `attack()` / `interact()`.
+
+## Inventory and containers
+
+Player inventory slots are **menu-indexed** (hotbar = 36–44, main = 9–35, armor = 5–8, offhand = 45), matching click packets.
+
+- `bot.clickSlot(slot, button = 0, mode = 0, containerId?)` — modes: `0` left/right (button 1 = right), `1` shift, `2` number-key (button = hotbar index), `3` clone, `4` drop (button 1 = drop all). Drag throws — use `dragSlots`.
+- `bot.clickSlotWithMode(slot, mode, options?)` — typed modes (`ClickMode.Left/Right/Shift/NumberKey/Drop/DoubleClick/Clone`) with options (`key`, `all`, `creative`, `itemTags`, `recipeBook`, `menuType`). NumberKey `key: 40` swaps with the offhand.
+- `bot.dragSlots(slots, kind = "Left", containerId?)` — quick-craft drag (`Left`/`Right`/`Middle`); sends start/add/end phases. Middle clones in creative and never consumes the cursor.
+- `bot.dropHeldItem(all = false)` — throw the held stack (or one item).
+- `bot.closeWindow(containerId?)` — close the open container (clears local state immediately).
+- `bot.setCreativeSlot(inventorySlot, item)` — creative-mode direct slot set. Slot is an **inventory** index (0–8 hotbar, 9–35 main, 36–39 armor, 40 offhand).
+- `bot.clickContainerButton(buttonId, containerId?)` — menu buttons (enchanting, stonecutter, beacon GUI, ...).
+- `bot.renameItem(name)` — anvil rename (anvil GUI must be open).
+- `bot.pickBlock(position, includeData?)` / `bot.pickEntity(entityId, includeData?)` — creative pick-block/pick-entity.
+- Bundle interactions are modeled in prediction: click a bundle with an item to insert, right-click a bundle to extract the last item, left-click to take the whole bundle. `bot.selectBundleItem(slotId, selectedIndex)` tells the server the selected bundle slot.
+- `bot.heldItem` reads the selected hotbar slot (falls back to main-hand equipment).
+
+Recipes and trading:
+
+- `bot.recipeBook.entries` — display-id → entry map. `find*` helpers search by result/ingredient.
+- `bot.recipeBook.place(displayId, shiftDown?)`, `bot.recipeBook.markSeen(displayId)`, `bot.recipeBook.setSettings(bookType, open, filtering)` — ids are numeric display ids from `recipe_book_add`.
+- `bot.recipeBook.canSmelt(menuType, itemId)`, `findSmeltingRecipes(menuType)`.
+- `bot.recipeBook.updateRecipesData` — last `update_recipes` packet (item sets + stonecutter entries).
+- Trading lives on the `Villager` instance: `villager.offers`, `villager.villagerLevel`, `villager.validate(index)`, `villager.trade(index, shift?)`, `villager.tradeChecked(...)`, `villager.findCheapest(itemId)`, `villager.select(index)`. Open the villager first (`villager.open()`); offers populate from `merchantOffers` events.
+
+## Items and books
+
+- `bot.useItem(hand = 0)` — use held item.
+- `bot.swingArm()` — swing main hand.
+- `bot.editBook(pages, title, slot)` — write/sign a book (slot = inventory slot being edited).
+- `bot.updateSign(position, lines, slot = 0)` — write sign text. `slot` uses editor convention (0 = front, 1 = back, as in `openSignEditor`); lines are padded to 4.
+- `bot.setBeaconEffect(primary, secondary = null)` — mob-effect registry ids (`0` = speed). Requires a payment item in the beacon GUI slot (consumed server-side, including for clears).
+
+## Plugins
+
+Plugins are functions `(bot) => cleanup?` or `{ id, name, version, description, setup, dispose? }` via `defineBotPlugin`. Pass them in `createBot({ plugins })` or `bot.use(plugin)`. Loaded plugins: `bot.plugins`, `bot.unloadPlugin(idOrPlugin)`. See [plugins.md](plugins.md).
+
+## Raw packets
+
+`bot.connection.send(packet)` sends any serverbound packet class instance (direction-checked at compile time). Every packet is its own class with static `id`/`state`/`direction`/`name`, `toBuffer()` and `Class.fromBuffer(bytes)`. See the README's packet-class section.
+
+Custom payloads: `bot.connection.send(new PlayServerboundCustomPayloadPacket({ identifier, data }))`; inbound arrives as the `customPayload` event.
+
+## Dialogs
+
+`bot.flows.dialogs.current` is the open dialog (or `null`); the `dialog` event fires on show/clear. `bot.clickDialog(id, payload?)` sends a custom click action. Dialog buttons carry parsed `label`, `tooltip`, `width`, and raw `action` NBT.
+
+## Auth
+
+- `new OfflineAuth(username)` — offline-mode account (UUIDv3).
+- `new MicrosoftAuth({ cacheFile, onDeviceCode, fetch? })` — device-code flow with refresh-token caching. Managed chat signing turns on automatically for account-backed auth; wait for `chatSessionReady` before sending signed chat on secure servers.
+- `pingServer({ host, port, timeout? })` (imported from `dripleaf`) — status query returning `{ version, players, description, favicon?, latency }`.
+
+## Limits
+
+- One protocol version: Minecraft 26.3 (777).
+- No pathfinding in core (plugin territory).
+- No resource-pack downloading (packs are acknowledged and surfaced).
+- Actions never wait for confirmation — check state/events yourself.
+- Dynamic light updates are only as fresh as the server's packets (26.3 servers send light on chunk load; placed light sources may not broadcast updates).

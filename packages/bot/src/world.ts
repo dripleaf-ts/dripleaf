@@ -1,0 +1,351 @@
+import {
+  AIR,
+  PlayServerboundPlayerActionPacket,
+  PlayServerboundUseItemOnPacket,
+  blockByStateId,
+  type ChunkData,
+  type NbtValue,
+  type UpdateLight,
+  type SendablePacket,
+  type Vec3,
+} from "@dripleaf/protocol"
+import { blockProperties } from "@dripleaf/protocol"
+import { Chunk, decodeChunkBiomes, decodeChunkData } from "./chunk"
+
+interface BlockConnection {
+  send(packet: SendablePacket<"toServer">): void
+  nextSequence(sequence?: number): number
+}
+
+export interface BlockUseOptions {
+  face?: number
+  hand?: number
+  cursor?: Vec3
+  insideBlock?: boolean
+  worldBorderHit?: boolean
+  sequence?: number
+}
+
+export class Block {
+  readonly kind: "block" | "container" | "chest" | "workstation" = "block"
+
+  constructor(
+    public x: number,
+    public y: number,
+    public z: number,
+    public stateId: number,
+    public name: string,
+    public solid: boolean,
+    private readonly connection?: BlockConnection,
+  ) {}
+
+  get properties(): Record<string, string> {
+    return blockProperties(this.stateId)
+  }
+
+  get attached(): boolean {
+    return this.connection !== undefined
+  }
+
+  startDigging(face = 1): void {
+    this.dig(0, face)
+  }
+
+  abortDigging(face = 1): void {
+    this.dig(1, face)
+  }
+
+  finishDigging(face = 1): void {
+    this.dig(3, face)
+  }
+
+  use(options?: BlockUseOptions): void
+  use(face?: number, hand?: number): void
+  use(options: BlockUseOptions | number = {}, hand = 0): void {
+    const connection = this.getConnection()
+    const fields = typeof options === "number" ? { face: options, hand } : options
+    const cursor = fields.cursor ?? { x: 0.5, y: 0.5, z: 0.5 }
+    const sequence = connection.nextSequence(fields.sequence)
+    connection.send(
+      new PlayServerboundUseItemOnPacket({
+        hand: fields.hand ?? 0,
+        location: { x: this.x, y: this.y, z: this.z },
+        direction: fields.face ?? 1,
+        cursorX: cursor.x,
+        cursorY: cursor.y,
+        cursorZ: cursor.z,
+        insideBlock: fields.insideBlock ?? false,
+        worldBorderHit: fields.worldBorderHit ?? false,
+        sequence: fields.sequence ?? sequence,
+      }),
+    )
+  }
+
+  place(options?: BlockUseOptions): void
+  place(face?: number, hand?: number): void
+  place(options: BlockUseOptions | number = {}, hand = 0): void {
+    if (typeof options === "number") this.use(options, hand)
+    else this.use(options)
+  }
+
+  private dig(status: number, face: number): void {
+    const connection = this.getConnection()
+    connection.send(
+      new PlayServerboundPlayerActionPacket({
+        status,
+        location: { x: this.x, y: this.y, z: this.z },
+        face,
+        sequence: connection.nextSequence(),
+      }),
+    )
+  }
+
+  private getConnection(): BlockConnection {
+    if (!this.connection) throw new Error("block interaction transport is not configured")
+    return this.connection
+  }
+}
+
+export class OpenableBlock extends Block {
+  open(options?: BlockUseOptions): void
+  open(face?: number, hand?: number): void
+  open(options: BlockUseOptions | number = {}, hand = 0): void {
+    if (typeof options === "number") this.use(options, hand)
+    else this.use(options)
+  }
+}
+
+export class ContainerBlock extends OpenableBlock {
+  override readonly kind: "container" | "chest" = "container"
+}
+
+export class ChestBlock extends ContainerBlock {
+  override readonly kind = "chest"
+}
+
+export class WorkstationBlock extends OpenableBlock {
+  override readonly kind = "workstation"
+}
+
+export class BlockEntity {
+  constructor(
+    public x: number,
+    public y: number,
+    public z: number,
+    public type: number,
+    public nbt: NbtValue | null,
+  ) {}
+}
+
+export class World {
+  readonly chunks = new Map<string, Chunk>()
+
+  readonly blockEntities = new Map<string, Map<string, BlockEntity>>()
+
+  private connection?: BlockConnection
+
+  constructor(
+    public minY = -64,
+    public height = 384,
+  ) {}
+
+  setConnection(send: (packet: SendablePacket<"toServer">) => void, nextSequence: (sequence?: number) => number): void {
+    this.connection = { send, nextSequence }
+  }
+
+  setDimension(minY: number, height: number): void {
+    if (this.minY === minY && this.height === height) return
+    this.minY = minY
+    this.height = height
+    this.clear()
+  }
+
+  clear(): void {
+    this.chunks.clear()
+    this.blockEntities.clear()
+  }
+
+  loadChunk(packet: ChunkData): Chunk {
+    const sections = decodeChunkData(packet.data, this.minY, this.height)
+    const chunk = new Chunk(packet.x, packet.z, sections, this.minY, this.height)
+    chunk.setLightData(packet)
+    const key = `${packet.x},${packet.z}`
+    this.chunks.set(key, chunk)
+
+    const entities = new Map<string, BlockEntity>()
+    for (const entity of packet.blockEntities) {
+      const blockEntity = new BlockEntity(
+        (packet.x << 4) + entity.x,
+        entity.y,
+        (packet.z << 4) + entity.z,
+        entity.type,
+        entity.nbt,
+      )
+      entities.set(`${entity.x},${entity.y},${entity.z}`, blockEntity)
+    }
+    this.blockEntities.set(key, entities)
+    return chunk
+  }
+
+  unloadChunk(x: number, z: number): void {
+    const key = `${x},${z}`
+    this.chunks.delete(key)
+    this.blockEntities.delete(key)
+  }
+
+  getChunk(x: number, z: number): Chunk | undefined {
+    return this.chunks.get(`${x >> 4},${z >> 4}`)
+  }
+
+  isLoadedAt(x: number, z: number): boolean {
+    return (this.chunks.get(`${x >> 4},${z >> 4}`)?.sections.length ?? 0) > 0
+  }
+
+  getBlock(x: number, y: number, z: number): Block | ContainerBlock | ChestBlock | WorkstationBlock | null {
+    if (y < this.minY || y >= this.minY + this.height) {
+      return new Block(x, y, z, AIR, "air", false, this.connection)
+    }
+    const chunk = this.chunks.get(`${x >> 4},${z >> 4}`)
+    if (!chunk) return null
+    const stateId = chunk.getBlockState(x & 15, y, z & 15)
+    const range = blockByStateId(stateId)
+    const name = range?.name ?? "unknown"
+    const args = [x, y, z, stateId, name, range?.shape === 1] as const
+    if (name === "chest" || name === "trapped_chest" || name === "ender_chest") {
+      return new ChestBlock(...args, this.connection)
+    }
+    if (CONTAINER_BLOCKS.has(name)) {
+      return new ContainerBlock(...args, this.connection)
+    }
+    if (WORKSTATION_BLOCKS.has(name)) return new WorkstationBlock(...args, this.connection)
+    return new Block(...args, this.connection)
+  }
+
+  setBlockState(x: number, y: number, z: number, stateId: number): void {
+    const chunkKey = `${x >> 4},${z >> 4}`
+    const chunk = this.chunks.get(chunkKey)
+    const previous = chunk?.getBlockState(x & 15, y, z & 15)
+    chunk?.setBlockState(x & 15, y, z & 15, stateId)
+    // state-only changes (facing, lit, power) keep the block entity;
+    // only a different block type loses it
+    if (previous !== undefined && blockByStateId(previous)?.name !== blockByStateId(stateId)?.name) {
+      this.blockEntities.get(chunkKey)?.delete(localEntityKey(x, y, z))
+    }
+  }
+
+  isSolid(x: number, y: number, z: number): boolean {
+    const block = this.getBlock(x, y, z)
+    return block?.solid ?? false
+  }
+
+  getBiome(x: number, y: number, z: number): number | null {
+    if (y < this.minY || y >= this.minY + this.height) return null
+    return this.chunks.get(`${x >> 4},${z >> 4}`)?.getBiome(x & 15, y, z & 15) ?? null
+  }
+
+  applyLightUpdate(packet: UpdateLight): void {
+    const chunk = this.chunks.get(`${packet.x},${packet.z}`)
+    if (!chunk) return
+    chunk.applyLightUpdate(packet)
+  }
+
+  getSkyLight(x: number, y: number, z: number): number | null {
+    if (y < this.minY || y >= this.minY + this.height) return null
+    const chunk = this.chunks.get(`${x >> 4},${z >> 4}`)
+    return chunk ? chunk.getSkyLight(x & 15, y, z & 15) : null
+  }
+
+  getBlockLight(x: number, y: number, z: number): number | null {
+    if (y < this.minY || y >= this.minY + this.height) return null
+    const chunk = this.chunks.get(`${x >> 4},${z >> 4}`)
+    return chunk ? chunk.getBlockLight(x & 15, y, z & 15) : null
+  }
+
+  getLightLevel(x: number, y: number, z: number): number | null {
+    const sky = this.getSkyLight(x, y, z)
+    if (sky === null) return null
+    return Math.max(sky, this.getBlockLight(x, y, z) ?? 0)
+  }
+
+  applyChunkBiomes(packet: { chunks: { x: number; z: number; buffer: Uint8Array }[] }): void {
+    for (const update of packet.chunks) {
+      const chunk = this.chunks.get(`${update.x},${update.z}`)
+      if (!chunk) continue
+      chunk.setBiomes(decodeChunkBiomes(update.buffer, this.height))
+    }
+  }
+
+  getBlockEntity(x: number, y: number, z: number): BlockEntity | null {
+    const chunkKey = `${x >> 4},${z >> 4}`
+    if (!this.chunks.has(chunkKey)) return null
+    return this.blockEntities.get(chunkKey)?.get(localEntityKey(x, y, z)) ?? null
+  }
+
+  setBlockEntity(packet: { position: Vec3; type: number; nbt: NbtValue }): BlockEntity | null {
+    const { x, y, z } = packet.position
+    const chunkKey = `${x >> 4},${z >> 4}`
+    if (!this.chunks.has(chunkKey)) return null
+    let entities = this.blockEntities.get(chunkKey)
+    if (!entities) {
+      entities = new Map()
+      this.blockEntities.set(chunkKey, entities)
+    }
+    const entity = new BlockEntity(x, y, z, packet.type, packet.nbt)
+    entities.set(localEntityKey(x, y, z), entity)
+    return entity
+  }
+
+  removeBlockEntity(x: number, y: number, z: number): void {
+    this.blockEntities.get(`${x >> 4},${z >> 4}`)?.delete(localEntityKey(x, y, z))
+  }
+}
+
+const CONTAINER_BLOCKS = new Set([
+  "barrel",
+  "blast_furnace",
+  "brewing_stand",
+  "crafter",
+  "dispenser",
+  "dropper",
+  "furnace",
+  "hopper",
+  "smoker",
+  "shulker_box",
+  ...[
+    "white",
+    "orange",
+    "magenta",
+    "light_blue",
+    "yellow",
+    "lime",
+    "pink",
+    "gray",
+    "light_gray",
+    "cyan",
+    "purple",
+    "blue",
+    "brown",
+    "green",
+    "red",
+    "black",
+  ].map((color) => `${color}_shulker_box`),
+])
+
+const WORKSTATION_BLOCKS = new Set([
+  "anvil",
+  "beacon",
+  "cartography_table",
+  "enchanting_table",
+  "grindstone",
+  "lectern",
+  "loom",
+  "smithing_table",
+  "stonecutter",
+  "chipped_anvil",
+  "damaged_anvil",
+  "crafting_table",
+])
+
+function localEntityKey(x: number, y: number, z: number): string {
+  return `${x & 15},${y},${z & 15}`
+}

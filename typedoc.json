@@ -1,0 +1,11 @@
+{
+  "$schema": "https://typedoc.org/schema.json",
+  "entryPoints": ["packages/bot/src/index.ts", "packages/client/src/index.ts", "packages/protocol/src/index.ts"],
+  "entryPointStrategy": "expand",
+  "out": "docs/api",
+  "excludePrivate": true,
+  "excludeInternal": true,
+  "exclude": ["**/language.ts", "**/registry/**"],
+  "readme": "none",
+  "disableSources": true
+}

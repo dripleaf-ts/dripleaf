@@ -1,0 +1,37 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "strict": true,
+    "noUncheckedIndexedAccess": false,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "skipLibCheck": true,
+    "esModuleInterop": true,
+    "allowSyntheticDefaultImports": true,
+    "resolveJsonModule": true,
+    "verbatimModuleSyntax": true,
+    "types": ["bun"],
+    "baseUrl": ".",
+    "paths": {
+      "@dripleaf/nbt": ["packages/nbt/src/index.ts"],
+      "@dripleaf/chat": ["packages/chat/src/index.ts"],
+      "@dripleaf/registry": ["packages/registry/src/index.ts"],
+      "@dripleaf/components": ["packages/components/src/index.ts"],
+      "@dripleaf/codec": ["packages/codec/src/index.ts"],
+      "@dripleaf/protocol/*": ["packages/protocol/src/*"],
+      "@dripleaf/protocol": ["packages/protocol/src/index.ts"],
+      "@dripleaf/auth": ["packages/auth/src/index.ts"],
+      "@dripleaf/client": ["packages/client/src/index.ts"],
+      "dripleaf/*": ["packages/bot/src/*"],
+      "dripleaf": ["packages/bot/src/index.ts"]
+    }
+  },
+  "include": [
+    "packages/*/src/**/*.ts",
+    "examples/*/src/**/*.ts",
+    "tests/**/*.ts",
+  ]
+}
