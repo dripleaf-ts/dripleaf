@@ -901,6 +901,30 @@ export class Bot extends Client {
     this.sendPlayerInput()
   }
 
+  readonly movement = {
+    setControls: (controls: Partial<Record<ControlName, boolean>>): void => {
+      for (const [name, state] of Object.entries(controls) as [ControlName, boolean][]) {
+        this.controls[name] = state
+        if (name === "sprint" && state !== this.sprinting) {
+          this.sprinting = state
+          this.sendPlayerCommand(state ? 1 : 2)
+        }
+        if (name === "sneak" && state !== this.sneaking) this.sneaking = state
+      }
+      this.sendPlayerInput()
+    },
+    clearControls: (): void => {
+      this.movement.setControls({ forward: false, backward: false, left: false, right: false, jump: false, sprint: false, sneak: false })
+    },
+    startFallFlying: (): void => {
+      this.physics.fallFlying = true
+      this.sendPlayerCommand(8)
+    },
+    stopFallFlying: (): void => {
+      this.physics.fallFlying = false
+    },
+  }
+
   clearControlStates(): void {
     for (const key of Object.keys(this.controls) as ControlName[]) this.setControlState(key, false)
   }

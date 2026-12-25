@@ -10,6 +10,7 @@ export interface SwarmBot {
   readonly id?: string | number
   chat(message: string): void
   setControlState(name: ControlName, state: boolean): void
+  movement?: { setControls(controls: Partial<Record<ControlName, boolean>>): void }
   look(yaw: number, pitch: number): void
   quit(reason?: string): void
   on<K extends SwarmEventName>(event: K, listener: (value: ClientEvents[K]) => void): unknown
