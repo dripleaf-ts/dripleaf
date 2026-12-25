@@ -322,12 +322,6 @@ export interface ClientEvents {
   recipeBookAdd: PlayClientboundRecipeBookAddPacket["data"]
   recipeBookRemove: PlayClientboundRecipeBookRemovePacket["data"]
   recipeBookSettings: PlayClientboundRecipeBookSettingsPacket["data"]
-  commandSuggestions: {
-    id: number
-    start: number
-    length: number
-    suggestions: { text: string; tooltip: ChatComponent | null }[]
-  }
   time: { gameTime: bigint; clocks: { clockId: number; time: bigint; partialTick: number; rate: number }[] }
   spawnPosition: { dimension: string; location: Vec3; yaw: number; pitch: number }
   packet: RegisteredPacket | RawPacketInfo
@@ -580,10 +574,27 @@ export class Client {
     packetClass: abstract new (...args: never[]) => P,
     handler: (packet: P) => void,
   ): this {
-    const listener = (packet: RegisteredPacket | RawPacketInfo) => {
-      if (packet instanceof packetClass) handler(packet)
-    }
+    const listener = Object.assign(
+      (packet: RegisteredPacket | RawPacketInfo) => {
+        if (packet instanceof packetClass) handler(packet)
+      },
+      { packetClass, packetHandler: handler },
+    )
     return this.on("packet", listener)
+  }
+
+  offPacket<P extends Packet<unknown>>(
+    packetClass: abstract new (...args: never[]) => P,
+    handler: (packet: P) => void,
+  ): this {
+    let removed = false
+    this.events.offMatching("packet", (listener) => {
+      if (removed) return false
+      const tracked = listener as typeof listener & { packetClass?: unknown; packetHandler?: unknown }
+      removed = tracked.packetClass === packetClass && tracked.packetHandler === handler
+      return removed
+    })
+    return this
   }
 
   get plugins(): readonly Plugin<never>[] {

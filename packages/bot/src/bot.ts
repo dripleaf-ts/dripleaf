@@ -41,7 +41,6 @@ import {
 } from "./containers"
 import { PlayServerboundPlayerInputPacket } from "@dripleaf/protocol"
 import { PlayServerboundClientCommandPacket } from "@dripleaf/protocol"
-import { PlayServerboundCommandSuggestionPacket } from "@dripleaf/protocol"
 import { PlayServerboundInteractPacket } from "@dripleaf/protocol"
 import { PlayServerboundMovePlayerPosRotPacket, PlayServerboundMoveVehiclePacket } from "@dripleaf/protocol"
 import { PlayServerboundClientTickEndPacket } from "@dripleaf/protocol"
@@ -148,7 +147,6 @@ export class Bot extends Client {
   )
   readonly combat = createCombatState()
   commandRegistry?: CommandRegistry
-  private suggestionId = 1
   readonly controls: Controls = defaultControls()
   readonly inventory: Inventory
   private readonly entityStore = new EntityViewStore()
@@ -572,13 +570,6 @@ export class Bot extends Client {
     this.on("scoreboardReset", (packet) => this.scoreboard.resetScore(packet))
     this.on("team", (packet) => this.scoreboard.setPlayerTeam(packet))
     this.on("stats", (packet) => this.statistics.handleAward(packet))
-    this.on("commandSuggestions", (packet) => {
-      const resolve = this.pendingSuggestions.get(packet.id)
-      if (!resolve) return
-      this.pendingSuggestions.delete(packet.id)
-      this.pendingSuggestionRejects.delete(packet.id)
-      resolve(packet.suggestions.map((suggestion) => suggestion.text))
-    })
     this.on("merchantOffers", (packet) => {
       this.merchantState.handleOffers(packet)
     })
@@ -724,9 +715,6 @@ export class Bot extends Client {
     this.on("end", () => {
       this.stopPhysics()
       this.entityStore.clearEntities()
-      for (const reject of this.pendingSuggestionRejects.values()) reject(new Error("connection closed"))
-      this.pendingSuggestions.clear()
-      this.pendingSuggestionRejects.clear()
     })
     this.on("configurationStart", () => this.stopPhysics())
     this.on("configurationEnd", () => {
@@ -1195,36 +1183,6 @@ export class Bot extends Client {
       this.activeVillager.clearOffers()
       this.activeVillager = null
     } else this.merchantState.forget(containerId)
-  }
-
-  private readonly pendingSuggestions = new Map<number, (texts: string[]) => void>()
-  private readonly pendingSuggestionRejects = new Map<number, (error: Error) => void>()
-
-  requestCommandSuggestions(text: string): Promise<string[]> {
-    const id = this.suggestionId++
-    return new Promise<string[]>((resolve, reject) => {
-      const timer = setTimeout(() => {
-        this.pendingSuggestions.delete(id)
-        if (this.pendingSuggestionRejects.delete(id)) reject(new Error("command suggestion request timed out"))
-      }, 15_000)
-      const wrappedResolve = (texts: string[]) => {
-        clearTimeout(timer)
-        resolve(texts)
-      }
-      this.pendingSuggestions.set(id, wrappedResolve)
-      this.pendingSuggestionRejects.set(id, (error) => {
-        clearTimeout(timer)
-        reject(error)
-      })
-      try {
-        this.connection.send(new PlayServerboundCommandSuggestionPacket({ id, command: text }))
-      } catch (error) {
-        clearTimeout(timer)
-        this.pendingSuggestions.delete(id)
-        this.pendingSuggestionRejects.delete(id)
-        throw error
-      }
-    })
   }
 
   raycast(distance = 4.5): HitResult | null {
