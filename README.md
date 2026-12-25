@@ -9,3 +9,60 @@ This repo is fully AI-slop, this was a personal project however life got the bet
 This is also fully experimental and when I have some freetime, a lot of the APIs will change with no back-parity so I don't recommend using it as of now and more just develop it until it looks good before trying to use it.
 
 To set your expectations, I want to make it fully clear that I have no care in the world for this project until it looks good so there is no saying that this project will get updates or someone will merge your PRs at all however they are welcome and I will try my best to get to them but life is life.
+
+## Quick start
+
+This small bot connects to a local server in offline mode and prints chat. Run it only on a server that allows offline players:
+
+```ts
+import { OfflineAuth } from "@dripleaf/auth"
+import { createBot } from "dripleaf"
+
+const bot = createBot({ host: "localhost", auth: new OfflineAuth("ExampleBot") })
+bot.on("message", ({ text }) => console.log(text))
+bot.on("spawn", () => bot.chat("hello from Dripleaf"))
+await bot.connect()
+```
+
+`@dripleaf/auth` provides `OfflineAuth`; the `dripleaf` package provides `createBot` and the Bot API. In a workspace checkout, `examples/offline-bot` is a runnable project; run `bun run --cwd examples/offline-bot src/index.ts localhost 25565`. Set `MC_USERNAME` to change its offline name, or `MS=1` to use its Microsoft-auth example.
+
+## Recipes
+
+### Respond to a slash command
+
+Register the listener before connecting so the bot cannot miss the incoming message. The message text is the server's chat text, so keep any command policy appropriate to your server.
+
+```ts
+bot.on("message", ({ text }) => {
+  if (text === "!ping") bot.chat("/say pong")
+})
+```
+
+`bot.chat()` sends slash-prefixed text as a command. Import `createBot` and `ChestBlock` from `dripleaf`, and your chosen auth provider from `@dripleaf/auth` as shown above.
+
+### Open a chest and wait for its contents
+
+Use a known position in a loaded chunk. `blockAt()` returns `undefined` when that chunk is not loaded or the position has no known block; it does not load chunks. Attach the event wait before sending the interaction, since the server can reply quickly.
+
+```ts
+import { ChestBlock } from "dripleaf"
+
+const chest = bot.world.blockAt(12, 64, 8)
+if (!(chest instanceof ChestBlock)) throw new Error("chest is not known at this position")
+
+const opened = bot.waitFor("openScreen", { timeout: 5_000 })
+const contents = bot.waitFor("inventory", {
+  predicate: ({ windowId }) => windowId !== 0,
+  timeout: 5_000,
+})
+chest.open()
+await opened
+
+const chestContents = await contents
+console.log(`received ${chestContents.slots.length} slots`)
+console.log("active window:", bot.window?.containerId)
+```
+
+`ChestBlock.open()` sends an interaction; it does not guarantee the server opens the chest. The inventory event is the authoritative contents update; do not treat locally predicted state or the immediate return from an action as server confirmation. On servers with permissions, use a permitted account; offline auth may require the server's `online-mode=false` configuration. The block must also be in reach and the server must allow the interaction.
+
+See [docs/api.md](docs/api.md) for the typed API reference and [docs/plugins.md](docs/plugins.md) for plugins.
