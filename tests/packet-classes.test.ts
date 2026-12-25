@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test"
 import {
   LoginServerboundLoginAcknowledgedPacket,
   PACKET_CLASSES,
-  packetName,
+  packetClassFor,
   PlayClientboundSetSimulationDistancePacket,
   PlayServerboundChatCommandPacket,
   Reader,
@@ -29,7 +29,8 @@ describe("packet classes", () => {
 
   test("play packet ids match the generated vanilla report", () => {
     for (const packet of PACKET_CLASSES) {
-      if (packet.state === "play") expect(packetName(packet.state, packet.direction, packet.id)).toBe(packet.name)
+      if (packet.state === "play")
+        expect(packetClassFor(packet.state, packet.direction, packet.id)?.name).toBe(packet.name)
     }
   })
 

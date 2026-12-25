@@ -1,4 +1,4 @@
-import { blockCollisionBoxes, type Vec3 } from "@dripleaf/protocol"
+import { BlockStates, type Vec3 } from "@dripleaf/protocol"
 import { fluidAt, fluidSurfaceHeight, isFluidSource } from "./fluids"
 import type { World } from "./world"
 
@@ -186,7 +186,7 @@ function moveVehicleAxis(
       for (let x = Math.floor(minX) - 1; x <= Math.floor(maxX) + 1; x++) {
         const block = world.getBlock(x, y, z)
         if (!block) continue
-        for (const box of blockCollisionBoxes(block.stateId)) {
+        for (const box of BlockStates.byId(block.stateId).collisionBoxes) {
           const bx0 = x + box.minX
           const bx1 = x + box.maxX
           const by0 = y + box.minY

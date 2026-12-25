@@ -1,11 +1,11 @@
 import { Emitter } from "@dripleaf/client"
 import {
-  blockByName,
-  blockByStateId,
+  Blocks,
+  BlockStates,
   DataComponentPatch,
-  ENTITY_TYPE_NAMES,
+  EntityTypes,
   ItemStack,
-  itemName,
+  Items,
   type ChunkData,
   type NbtValue,
   type UpdateLight,
@@ -36,7 +36,7 @@ import { World, type Block, type BlockEntity } from "./world"
 
 export type LocalControlName = keyof Controls
 
-const PLAYER_ENTITY_TYPE = Math.max(0, ENTITY_TYPE_NAMES.indexOf("player"))
+const PLAYER_ENTITY_TYPE = EntityTypes.byName("player")!.id
 
 const PLAYER_SLOTS = 46
 
@@ -384,7 +384,7 @@ export class LocalClient {
     const previous = this.world.getBlock(x, y, z)?.stateId ?? null
     this.ensureChunk(x, z)
     this.world.setBlockState(x, y, z, stateId)
-    const name = blockNameOf(stateId)
+    const name = BlockStates.byId(stateId).name
     this.events.emit("blockChange", { position: { x, y, z }, stateId, name, previous })
   }
 
@@ -500,7 +500,7 @@ export class LocalClient {
 
   get heldItemName(): string | null {
     const item = this.heldItem
-    return item ? (itemName(item.id) ?? null) : null
+    return item ? (Items.byId(item.id)?.name ?? null) : null
   }
 
   selectSlot(slot: number): void {
@@ -679,11 +679,7 @@ export class LocalClient {
 function resolveStateId(block: string): number {
   const name = block.startsWith("minecraft:") ? block.slice(10) : block
   const base = name.includes("[") ? name.slice(0, name.indexOf("[")) : name
-  const range = blockByName(base)
+  const range = Blocks.byName(base)
   if (!range) throw new Error(`unknown block: ${block}`)
   return range.min
-}
-
-function blockNameOf(stateId: number): string {
-  return blockByStateId(stateId)?.name ?? "unknown"
 }

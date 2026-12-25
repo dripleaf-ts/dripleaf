@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import { createBot, Entity, Villager } from "dripleaf"
 import {
-  ENTITY_TYPE_NAMES,
   PlayClientboundAddEntityPacket,
   PlayClientboundMoveEntityPosPacket,
   PlayClientboundMoveEntityRotPacket,
@@ -11,9 +10,10 @@ import {
   Writer,
   type MetadataEntry,
 } from "@dripleaf/protocol"
+import { EntityTypes } from "@dripleaf/registry"
 import { EntityViewStore, type SpawnPayload } from "../packages/bot/src/entity-view"
 
-const idOf = (name: string) => ENTITY_TYPE_NAMES.indexOf(name)
+const idOf = (name: string) => EntityTypes.byName(name)?.id ?? -1
 const entry = (index: number, value: unknown): MetadataEntry => ({ index, type: 0, value })
 const item = (id: number) => ({
   id,

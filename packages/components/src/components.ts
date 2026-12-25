@@ -1,12 +1,12 @@
 import { ProtocolError, Reader, Writer, type Vec3 } from "@dripleaf/codec"
 import { readAnonymousNbt, readOptionalNbt, writeAnonymousNbt, writeOptionalNbt, type NbtValue } from "@dripleaf/nbt"
-import { COMPONENT_TYPES, componentTypeName } from "@dripleaf/registry"
+import { ComponentTypes } from "@dripleaf/registry"
 
 export class UnsupportedComponentError extends ProtocolError {
   readonly componentId: number
 
   constructor(componentId: number) {
-    const name = componentTypeName(componentId)
+    const name = ComponentTypes.byId(componentId)?.name
     super(name ? `unsupported data component ${name} (id ${componentId})` : `unknown data component id ${componentId}`)
     this.name = "UnsupportedComponentError"
     this.componentId = componentId
@@ -1675,8 +1675,8 @@ const COMPONENT_CODECS_BY_NAME: Record<string, ComponentCodec> = {
   ),
 }
 
-const COMPONENT_CODECS: readonly (ComponentCodec | undefined)[] = COMPONENT_TYPES.map(
-  (name) => COMPONENT_CODECS_BY_NAME[name],
+const COMPONENT_CODECS: readonly (ComponentCodec | undefined)[] = ComponentTypes.all.map(
+  ({ name }) => COMPONENT_CODECS_BY_NAME[name],
 )
 
 export function readDataComponentPatch(reader: Reader): DataComponentPatch {
@@ -1695,7 +1695,7 @@ export function readDataComponentPatch(reader: Reader): DataComponentPatch {
 
   for (let i = 0; i < removedCount; i++) {
     const id = reader.readVarInt()
-    if (componentTypeName(id) === undefined) throw new UnsupportedComponentError(id)
+    if (ComponentTypes.byId(id)?.name === undefined) throw new UnsupportedComponentError(id)
     patch.removed.add(id)
   }
 
@@ -1714,7 +1714,7 @@ export function writeDataComponentPatch(writer: Writer, patch: DataComponentPatc
   }
 
   for (const id of patch.removed) {
-    if (componentTypeName(id) === undefined) throw new UnsupportedComponentError(id)
+    if (ComponentTypes.byId(id)?.name === undefined) throw new UnsupportedComponentError(id)
     writer.writeVarInt(id)
   }
 }

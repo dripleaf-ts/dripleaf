@@ -2,7 +2,7 @@ import {
   PlayServerboundPlaceRecipePacket,
   PlayServerboundRecipeBookChangeSettingsPacket,
   PlayServerboundRecipeBookSeenRecipePacket,
-  itemName,
+  Items,
 } from "@dripleaf/protocol"
 import { defaultContainerId, type ContainerHost } from "./containers"
 import { defaultItemTags, smeltingStation, type FurnaceStation, type ItemTags } from "./item-tags"
@@ -103,7 +103,7 @@ export type RecipeBookType = (typeof RecipeBookType)[keyof typeof RecipeBookType
 export function recipeStation(display: RecipeDisplay, tags: ItemTags = defaultItemTags): FurnaceStation | undefined {
   if (display.kind !== 2) return undefined
   const id = slotDisplayItemIds(display.station, tags)[0]
-  const name = id === undefined ? undefined : itemName(id)
+  const name = id === undefined ? undefined : Items.byId(id)?.name
   return name === "furnace" || name === "blast_furnace" || name === "smoker" ? name : undefined
 }
 

@@ -1,9 +1,9 @@
 import {
+  Reader,
   chatToPlain,
   LoginServerboundLoginAcknowledgedPacket,
   LoginServerboundLoginPluginResponsePacket,
 } from "@dripleaf/protocol"
-import { Reader } from "@dripleaf/codec"
 import type { DispatchHandlers } from "./types"
 
 export const loginHandlers = {
@@ -38,11 +38,13 @@ export const loginHandlers = {
         client.events.emit("error", error instanceof Error ? error : new Error(String(error)))
       }
     }
-    client.connection.send(new LoginServerboundLoginPluginResponsePacket({
-      messageId: request.messageId,
-      successful,
-      data: successful ? Uint8Array.of(1) : new Uint8Array(),
-    }))
+    client.connection.send(
+      new LoginServerboundLoginPluginResponsePacket({
+        messageId: request.messageId,
+        successful,
+        data: successful ? Uint8Array.of(1) : new Uint8Array(),
+      }),
+    )
   },
   disconnect: (client, { reason }) => {
     const text = chatToPlain(reason)

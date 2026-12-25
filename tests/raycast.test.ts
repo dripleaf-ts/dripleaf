@@ -8,8 +8,7 @@ import {
   raycastFromLook,
 } from "../packages/bot/src/raycast"
 import { World } from "../packages/bot/src/world"
-import { blockOutlineBoxes } from "@dripleaf/registry"
-import { blockCollisionBoxes } from "@dripleaf/registry"
+import { BlockStates } from "@dripleaf/registry"
 
 const AIR = 0
 const STONE = 1
@@ -31,18 +30,22 @@ function testWorld(blocks: [number, number, number, number][] = []): World {
 
 describe("outline shapes", () => {
   test("stone is a full cube, air is empty", () => {
-    expect(blockOutlineBoxes(STONE)).toEqual([{ minX: 0, minY: 0, minZ: 0, maxX: 1, maxY: 1, maxZ: 1 }])
-    expect(blockOutlineBoxes(AIR)).toHaveLength(0)
+    expect(BlockStates.byId(STONE).outlineBoxes).toEqual([{ minX: 0, minY: 0, minZ: 0, maxX: 1, maxY: 1, maxZ: 1 }])
+    expect(BlockStates.byId(AIR).outlineBoxes).toHaveLength(0)
   })
 
   test("grass has an outline but no collision", () => {
-    expect(blockCollisionBoxes(SHORT_GRASS)).toHaveLength(0)
-    expect(blockOutlineBoxes(SHORT_GRASS).length).toBeGreaterThan(0)
+    expect(BlockStates.byId(SHORT_GRASS).collisionBoxes).toHaveLength(0)
+    expect(BlockStates.byId(SHORT_GRASS).outlineBoxes.length).toBeGreaterThan(0)
   })
 
   test("slab outline only covers the slab half", () => {
-    expect(blockOutlineBoxes(OAK_SLAB_BOTTOM)).toEqual([{ minX: 0, minY: 0, minZ: 0, maxX: 1, maxY: 0.5, maxZ: 1 }])
-    expect(blockOutlineBoxes(OAK_SLAB_TOP)).toEqual([{ minX: 0, minY: 0.5, minZ: 0, maxX: 1, maxY: 1, maxZ: 1 }])
+    expect(BlockStates.byId(OAK_SLAB_BOTTOM).outlineBoxes).toEqual([
+      { minX: 0, minY: 0, minZ: 0, maxX: 1, maxY: 0.5, maxZ: 1 },
+    ])
+    expect(BlockStates.byId(OAK_SLAB_TOP).outlineBoxes).toEqual([
+      { minX: 0, minY: 0.5, minZ: 0, maxX: 1, maxY: 1, maxZ: 1 },
+    ])
   })
 })
 

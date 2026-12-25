@@ -1,9 +1,9 @@
 import { Client, type ClientEvents, type ClientOptions, type Plugin } from "@dripleaf/client"
-import { ATTRIBUTE_NAMES, mobEffectName } from "@dripleaf/registry"
+import { Attributes, MobEffects } from "@dripleaf/registry"
 import {
   commandTreeFromPacket,
-  componentTypeId,
-  itemName,
+  ComponentTypes,
+  Items,
   type ChatComponent,
   type ItemStack,
   type Vec3,
@@ -59,7 +59,7 @@ import { PlayServerboundSignUpdatePacket } from "@dripleaf/protocol"
 import { PlayServerboundSetBeaconPacket } from "@dripleaf/protocol"
 import { PlayServerboundSpectatorActionPacket } from "@dripleaf/protocol"
 import { PlayServerboundTeleportToEntityPacket } from "@dripleaf/protocol"
-import { entityTypeName, PlayServerboundPaddleBoatPacket } from "@dripleaf/protocol"
+import { EntityTypes, PlayServerboundPaddleBoatPacket } from "@dripleaf/protocol"
 
 export interface MapDecoration {
   kind: number
@@ -602,7 +602,7 @@ export class Bot extends Client {
         for (const snapshot of packet.values) {
           const name =
             this.registryData.byId("minecraft:attribute", snapshot.attribute)?.key ??
-            ATTRIBUTE_NAMES[snapshot.attribute]
+            Attributes.byId(snapshot.attribute)?.name
           if (
             name !== "minecraft:attack_speed" &&
             name !== "attack_speed" &&
@@ -686,7 +686,7 @@ export class Bot extends Client {
 
   get heldItemName(): string | null {
     const item = this.heldItem
-    return item ? (itemName(item.id) ?? null) : null
+    return item ? (Items.byId(item.id)?.name ?? null) : null
   }
 
   startPhysics(): void {
@@ -735,7 +735,7 @@ export class Bot extends Client {
       left: this.controls.left,
       right: this.controls.right,
     }
-    const typeName = entityTypeName(vehicleEntity.type) ?? ""
+    const typeName = EntityTypes.byId(vehicleEntity.type)?.name ?? ""
     const isBoat = typeName.endsWith("_boat") || typeName.endsWith("_raft")
     const isCart = typeName.includes("minecart")
     const isHorse = /(^|_)(horse|donkey|mule)$/.test(typeName)
@@ -905,12 +905,13 @@ export class Bot extends Client {
     const active = this.entityState.activeEffects(this.entityId)
     const levels = movementLevelsForEffects(
       active,
-      (id) => this.registryData.byId("minecraft:mob_effect", id)?.key.replace("minecraft:", "") ?? mobEffectName(id),
+      (id) =>
+        this.registryData.byId("minecraft:mob_effect", id)?.key.replace("minecraft:", "") ?? MobEffects.byId(id)?.name,
     )
     // Depth Strider comes from boots enchantments, not mob effects
     const boots = this.entityState.equipmentOf(this.entityId)?.get(2)
     const depthStriderId = this.registryData.indexOf("minecraft:enchantment", "minecraft:depth_strider")
-    const enchantmentsId = componentTypeId("enchantments")
+    const enchantmentsId = ComponentTypes.byName("enchantments")?.id
     const enchantments = boots?.patch.added.get(enchantmentsId ?? -1) as Map<number, number> | undefined
     const depthLevel = depthStriderId !== undefined ? enchantments?.get(depthStriderId) : undefined
     if (depthLevel) levels.depthStrider = depthLevel

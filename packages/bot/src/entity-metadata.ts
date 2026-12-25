@@ -1,5 +1,5 @@
 import type { MetadataEntry } from "@dripleaf/protocol"
-import { entityMetadataLayout, type MetadataLayout } from "@dripleaf/registry"
+import { MetadataLayouts, type MetadataLayout } from "@dripleaf/registry"
 
 interface FieldRef {
   index: number
@@ -30,7 +30,7 @@ export class EntityMetadata {
 
   constructor(entityType: number | string, entries: readonly MetadataEntry[] = []) {
     this.entityType = entityType
-    this.layout = entityMetadataLayout(entityType)
+    this.layout = MetadataLayouts.layout(entityType)
     this.fields = fieldsOf(this.layout)
     this.apply(entries)
   }

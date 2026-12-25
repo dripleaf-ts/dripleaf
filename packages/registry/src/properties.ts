@@ -11,12 +11,10 @@
 
 
 
-import { blockByStateId } from "./blocks"
+import { Blocks } from "./blocks"
+import { blockCollisionBoxes, type AABB } from "./shapes"
+import { blockOutlineBoxes } from "./outlines"
 
-export interface BlockStateInfo {
-  name: string
-  properties: Record<string, string>
-}
 
 
 const SCHEMA_SRC: readonly string[] = [
@@ -1430,7 +1428,7 @@ const RAW: readonly (readonly [number, number])[] = [
   [35722, 0],
 ]
 
-export const BLOCK_STATE_COUNT = 35723
+const BLOCK_STATE_COUNT = 35723
 
 interface Schema {
   keys: readonly string[]
@@ -1481,12 +1479,7 @@ function find(stateId: number): Found | undefined {
 }
 
 
-export function blockName(stateId: number): string {
-  return blockByStateId(stateId)?.name ?? "unknown"
-}
-
-
-export function blockProperties(stateId: number): Record<string, string> {
+function propertiesOf(stateId: number): Record<string, string> {
   const found = find(stateId)
   if (!found) return {}
   const { first, schema } = found
@@ -1499,7 +1492,7 @@ export function blockProperties(stateId: number): Record<string, string> {
 }
 
 
-export function blockProperty(stateId: number, key: string): string | undefined {
+function propertyOf(stateId: number, key: string): string | undefined {
   const found = find(stateId)
   if (!found) return undefined
   const index = found.schema.keys.indexOf(key)
@@ -1510,6 +1503,27 @@ export function blockProperty(stateId: number, key: string): string | undefined 
 }
 
 
-export function blockStateInfo(stateId: number): BlockStateInfo {
-  return { name: blockName(stateId), properties: blockProperties(stateId) }
+
+export const BlockStates = {
+  count: BLOCK_STATE_COUNT,
+  byId(stateId: number) {
+    return {
+      id: stateId,
+      name: Blocks.byStateId(stateId)?.name ?? "unknown",
+      get properties() {
+        return propertiesOf(stateId)
+      },
+      property(key: string): string | undefined {
+        return propertyOf(stateId, key)
+      },
+      get collisionBoxes(): readonly AABB[] {
+        return blockCollisionBoxes(stateId)
+      },
+      get outlineBoxes(): readonly AABB[] {
+        return blockOutlineBoxes(stateId)
+      },
+    }
+  },
 }
+
+export type BlockState = ReturnType<typeof BlockStates.byId>

@@ -1,6 +1,6 @@
 import {
   chatToPlain,
-  entityTypeName,
+  EntityTypes,
   type ChatComponent,
   type ItemStack,
   type MetadataEntry,
@@ -300,7 +300,7 @@ export class EntityView {
   }
 
   get typeName(): string {
-    return entityTypeName(this.entity.type) ?? String(this.entity.type)
+    return EntityTypes.byId(this.entity.type)?.name ?? String(this.entity.type)
   }
 
   get name(): string | undefined {
@@ -442,7 +442,7 @@ export class EntityViewStore {
       new EntityMetadata(packet.type),
       packet.uuid,
     ] as const
-    const typeName = entityTypeName(packet.type)
+    const typeName = EntityTypes.byId(packet.type)?.name
     const entity =
       typeName === "villager" || typeName === "wandering_trader" ? new Villager(...values) : new Entity(...values)
     entity.actions = {

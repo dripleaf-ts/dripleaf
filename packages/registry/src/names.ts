@@ -1,25 +1,6 @@
+import { namedRegistry } from "./registry"
 
-
-
-
-
-
-
-
-
-
-
-import { BLOCKS } from "./blocks"
-import { ITEMS } from "./items"
-
-
-export const ITEM_NAMES: readonly string[] = ITEMS
-
-
-export const BLOCK_NAMES: readonly string[] = BLOCKS.map((block) => block.name)
-
-
-export const ENTITY_TYPE_NAMES: readonly string[] = [
+const ENTITY_NAMES: readonly string[] = [
   "acacia_boat", "acacia_chest_boat", "allay", "area_effect_cloud", "armadillo", "armor_stand",
   "arrow", "axolotl", "bamboo_chest_raft", "bamboo_raft", "bat", "bee", "birch_boat",
   "birch_chest_boat", "blaze", "block_display", "bogged", "breeze", "breeze_wind_charge", "camel",
@@ -48,7 +29,7 @@ export const ENTITY_TYPE_NAMES: readonly string[] = [
 ]
 
 
-export const BIOME_NAMES: readonly string[] = [
+const BIOME_NAMES_RAW: readonly string[] = [
   "badlands", "bamboo_jungle", "basalt_deltas", "beach", "birch_forest", "cherry_grove",
   "cold_ocean", "crimson_forest", "dappled_forest", "dark_forest", "deep_cold_ocean", "deep_dark",
   "deep_frozen_ocean", "deep_lukewarm_ocean", "deep_ocean", "desert", "dripstone_caves",
@@ -64,7 +45,7 @@ export const BIOME_NAMES: readonly string[] = [
 ]
 
 
-export const ATTRIBUTE_NAMES: readonly string[] = [
+const ATTRIBUTE_NAMES_RAW: readonly string[] = [
   "air_drag_modifier", "armor", "armor_toughness", "attack_damage", "attack_knockback",
   "attack_speed", "below_name_distance", "block_break_speed", "block_interaction_range",
   "bounciness", "burning_time", "camera_distance", "explosion_knockback_resistance",
@@ -77,7 +58,7 @@ export const ATTRIBUTE_NAMES: readonly string[] = [
 ]
 
 
-export const MOB_EFFECT_NAMES: readonly string[] = [
+const MOB_EFFECT_NAMES_RAW: readonly string[] = [
   "speed", "slowness", "haste", "mining_fatigue", "strength", "instant_health", "instant_damage",
   "jump_boost", "nausea", "regeneration", "resistance", "fire_resistance", "water_breathing",
   "invisibility", "blindness", "night_vision", "hunger", "weakness", "poison", "wither",
@@ -88,7 +69,7 @@ export const MOB_EFFECT_NAMES: readonly string[] = [
 ]
 
 
-export const MENU_NAMES: readonly string[] = [
+const MENU_NAMES_RAW: readonly string[] = [
   "generic_9x1", "generic_9x2", "generic_9x3", "generic_9x4", "generic_9x5", "generic_9x6",
   "generic_3x3", "crafter_3x3", "anvil", "beacon", "blast_furnace", "brewing_stand", "crafting",
   "enchantment", "furnace", "grindstone", "hopper", "lectern", "loom", "merchant", "shulker_box",
@@ -96,7 +77,7 @@ export const MENU_NAMES: readonly string[] = [
 ]
 
 
-export const PARTICLE_TYPE_NAMES: readonly string[] = [
+const PARTICLE_NAMES_RAW: readonly string[] = [
   "angry_villager", "block", "block_marker", "bubble", "sulfur_bubbles", "noxious_gas",
   "noxious_gas_cloud", "geyser", "geyser_base", "geyser_poof", "geyser_plume", "cloud",
   "copper_fire_flame", "crit", "damage_indicator", "dragon_breath", "dripping_lava",
@@ -123,37 +104,11 @@ export const PARTICLE_TYPE_NAMES: readonly string[] = [
 ]
 
 
-export function blockTypeName(id: number): string | undefined {
-  return BLOCK_NAMES[id]
-}
 
-
-export function entityTypeName(id: number): string | undefined {
-  return ENTITY_TYPE_NAMES[id]
-}
-
-
-export function biomeName(id: number): string | undefined {
-  return BIOME_NAMES[id]
-}
-
-
-export function attributeName(id: number): string | undefined {
-  return ATTRIBUTE_NAMES[id]
-}
-
-
-export function mobEffectName(id: number): string | undefined {
-  return MOB_EFFECT_NAMES[id]
-}
-
-
-export function menuName(id: number): string | undefined {
-  return MENU_NAMES[id]
-}
-
-
-export function particleTypeName(id: number): string | undefined {
-  return PARTICLE_TYPE_NAMES[id]
-}
+export const EntityTypes = namedRegistry(ENTITY_NAMES)
+export const Biomes = namedRegistry(BIOME_NAMES_RAW)
+export const Attributes = namedRegistry(ATTRIBUTE_NAMES_RAW)
+export const MobEffects = namedRegistry(MOB_EFFECT_NAMES_RAW)
+export const Menus = namedRegistry(MENU_NAMES_RAW)
+export const Particles = namedRegistry(PARTICLE_NAMES_RAW)
 

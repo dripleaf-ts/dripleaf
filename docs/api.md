@@ -196,6 +196,17 @@ While riding, player walking is replaced by vehicle handling: boats simulate loc
 
 `bot.world` additionally: `getBlock`, `getBiome`, `getSkyLight`, `getBlockLight`, `getLightLevel` (max of both; `null` when unloaded/out of range), `isLoadedAt`, `loadChunk`/`unloadChunk`, `getBlockEntity`/`setBlockEntity`, `applyLightUpdate`.
 
+## Registries
+
+Static registries are exported from `dripleaf` (and `@dripleaf/registry` / `@dripleaf/protocol`):
+
+- `Items.byId(id)?.name`, `Items.byName(name)?.id` (accepts an optional `minecraft:` prefix), `Items.all`, `Items.length`.
+- `Blocks.byName(name)` / `Blocks.byStateId(id)` → `{ min, max, name, shape, solid }`, `Blocks.all`.
+- `BlockStates.byId(stateId)` → `{ id, name, properties, property(key), collisionBoxes, outlineBoxes }`, `BlockStates.count`.
+- `EntityTypes`, `Biomes`, `Attributes`, `MobEffects`, `Menus`, `Particles`, `ComponentTypes` — same `{ all, byId, byName, length }` shape.
+- `MetadataLayouts.layout(entityType)` — entity metadata layout by type id or name.
+- `packetClassFor(state, direction, id)?.name` — packet class lookup by wire id.
+
 ## Entities
 
 - `bot.entity(id)` → tracked `Entity` or undefined. Entities expose `id`, `type`, `position`, `yaw`, `pitch`, `velocity`, `metadata`, and (when attached) `attack()` and `interact({ hand, offset, sneaking })`.

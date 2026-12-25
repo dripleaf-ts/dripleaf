@@ -1,10 +1,11 @@
 import { describe, expect, test } from "bun:test"
-import { ENTITY_TYPE_NAMES, type MetadataEntry } from "@dripleaf/protocol"
+import { type MetadataEntry } from "@dripleaf/protocol"
+import { EntityTypes } from "@dripleaf/registry"
 import { EntityMetadata } from "../packages/bot/src/entity-metadata"
-import { entityMetadataLayout } from "@dripleaf/registry"
+import { MetadataLayouts } from "@dripleaf/registry"
 
 const entry = (index: number, value: unknown): MetadataEntry => ({ index, type: 0, value })
-const idOf = (name: string) => ENTITY_TYPE_NAMES.indexOf(name)
+const idOf = (name: string) => EntityTypes.byName(name)!.id
 
 describe("EntityMetadata", () => {
   test("player fields, inherited flags and camelCase lookup", () => {
@@ -81,9 +82,9 @@ describe("EntityMetadata", () => {
   })
 
   test("every 26.3 entity type has the base layout", () => {
-    expect(ENTITY_TYPE_NAMES.length).toBe(161)
-    for (const name of ENTITY_TYPE_NAMES) {
-      const layout = entityMetadataLayout(name)
+    expect(EntityTypes.length).toBe(161)
+    for (const { name } of EntityTypes.all) {
+      const layout = MetadataLayouts.layout(name)
       const names = Object.values(layout)
         .flat()
         .map(([field]) => field)

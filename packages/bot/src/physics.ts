@@ -1,4 +1,4 @@
-import { blockCollisionBoxes, type Vec3 } from "@dripleaf/protocol"
+import { BlockStates, type Vec3 } from "@dripleaf/protocol"
 import { DEFAULT_MOVEMENT_MODIFIERS, type MovementModifiers } from "./effects"
 import { fluidFromBlock, type Fluid } from "./fluids"
 import type { Block, World } from "./world"
@@ -86,7 +86,7 @@ function blocksMotion(block: Block | null): boolean {
 }
 
 function isFaceSturdy(block: Block, dx: number, dz: number): boolean {
-  for (const box of blockCollisionBoxes(block.stateId)) {
+  for (const box of BlockStates.byId(block.stateId).collisionBoxes) {
     if (dx !== 0) {
       const onFace = dx > 0 ? box.maxX >= 1 : box.minX <= 0
       if (onFace && box.minY <= 0 && box.maxY >= 1 && box.minZ <= 0 && box.maxZ >= 1) return true
@@ -768,7 +768,7 @@ export class Physics {
         for (let x = Math.floor(minX) - 1; x <= Math.floor(maxX) + 1; x++) {
           const block = this.world.getBlock(x, y, z)
           if (!block) continue
-          for (const box of blockCollisionBoxes(block.stateId)) {
+          for (const box of BlockStates.byId(block.stateId).collisionBoxes) {
             const bx0 = x + box.minX
             const bx1 = x + box.maxX
             const by0 = y + box.minY

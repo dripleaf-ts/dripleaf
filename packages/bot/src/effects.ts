@@ -1,4 +1,4 @@
-import { mobEffectName } from "@dripleaf/registry"
+import { MobEffects } from "@dripleaf/registry"
 
 export interface TimedEffectLike {
   id: number
@@ -9,7 +9,7 @@ export interface TimedEffectLike {
 // resolve through names so a scheme shift can't silently remap effects
 export function movementLevelsForEffects(
   effects: Iterable<TimedEffectLike>,
-  resolve: (id: number) => string | undefined = mobEffectName,
+  resolve: (id: number) => string | undefined = (id) => MobEffects.byId(id)?.name,
 ): MovementEffectLevels {
   const levels: MovementEffectLevels = {}
   for (const effect of effects) {
@@ -39,7 +39,7 @@ export function movementLevelsForEffects(
 
 export function combatLevelsForEffects(
   effects: Iterable<TimedEffectLike>,
-  resolve: (id: number) => string | undefined = mobEffectName,
+  resolve: (id: number) => string | undefined = (id) => MobEffects.byId(id)?.name,
 ): CombatEffectLevels {
   const levels: CombatEffectLevels = {}
   for (const effect of effects) {

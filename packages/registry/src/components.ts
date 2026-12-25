@@ -1,7 +1,8 @@
+import { namedRegistry, type NamedEntry } from "./registry"
 
 
 
-export const COMPONENT_TYPES: readonly string[] = [
+const NAMES: readonly string[] = [
   "custom_data",
   "max_stack_size",
   "max_damage",
@@ -126,12 +127,6 @@ export const COMPONENT_TYPES: readonly string[] = [
   "cushion/color",
 ]
 
-const COMPONENT_IDS = new Map(COMPONENT_TYPES.map((name, id) => [name, id]))
+export const ComponentTypes = namedRegistry(NAMES)
 
-export function componentTypeName(id: number): string | undefined {
-  return COMPONENT_TYPES[id]
-}
-
-export function componentTypeId(name: string): number | undefined {
-  return COMPONENT_IDS.get(name.startsWith("minecraft:") ? name.slice(10) : name)
-}
+export type ComponentType = NamedEntry

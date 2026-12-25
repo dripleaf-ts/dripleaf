@@ -15,7 +15,7 @@ Run `./scripts/integration.sh` with Docker Compose to verify login, dimension ch
 
 - Keep one concern per PR.
 - Add a test for behavior changes. Packet changes need a golden vector (see `tests/golden.test.ts`).
-- Use the [registry generation commands](README.md#development) when updating block ranges, items, or packet names.
+- Update the registry tables in `packages/registry/src/` directly when block ranges, items or entity data change; packet classes register themselves via their direction barrel.
 - Public API changes need a README or `docs/` update.
 
 ## Commit style

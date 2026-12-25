@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import { createBot } from "dripleaf"
-import { PlayClientboundUpdateTagsPacket, Writer, itemId, type ItemStack } from "../packages/protocol/src"
+import { PlayClientboundUpdateTagsPacket, Writer, type ItemStack } from "../packages/protocol/src"
+import { Items } from "@dripleaf/registry"
 import { type SendablePacket } from "../packages/protocol/src/packets"
 import { ClickMode, clickValue, type ContainerHost, type ContainerInventory } from "../packages/bot/src/containers"
 import { ItemTags, applyUpdateTags, defaultItemTags } from "../packages/bot/src/item-tags"
@@ -29,7 +30,7 @@ class FakeHost implements ContainerHost {
 }
 
 const id = (name: string): number => {
-  const found = itemId(name)
+  const found = Items.byName(name)?.id
   if (found === undefined) throw new Error(`no item ${name}`)
   return found
 }

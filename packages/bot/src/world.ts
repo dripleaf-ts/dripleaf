@@ -1,15 +1,14 @@
 import {
-  AIR,
+  Blocks,
+  BlockStates,
   PlayServerboundPlayerActionPacket,
   PlayServerboundUseItemOnPacket,
-  blockByStateId,
   type ChunkData,
   type NbtValue,
   type UpdateLight,
   type SendablePacket,
   type Vec3,
 } from "@dripleaf/protocol"
-import { blockProperties } from "@dripleaf/protocol"
 import { Chunk, decodeChunkBiomes, decodeChunkData } from "./chunk"
 
 interface BlockConnection {
@@ -40,7 +39,7 @@ export class Block {
   ) {}
 
   get properties(): Record<string, string> {
-    return blockProperties(this.stateId)
+    return BlockStates.byId(this.stateId).properties
   }
 
   get attached(): boolean {
@@ -203,12 +202,12 @@ export class World {
 
   getBlock(x: number, y: number, z: number): Block | ContainerBlock | ChestBlock | WorkstationBlock | null {
     if (y < this.minY || y >= this.minY + this.height) {
-      return new Block(x, y, z, AIR, "air", false, this.connection)
+      return new Block(x, y, z, Blocks.byName("air")!.min, "air", false, this.connection)
     }
     const chunk = this.chunks.get(`${x >> 4},${z >> 4}`)
     if (!chunk) return null
     const stateId = chunk.getBlockState(x & 15, y, z & 15)
-    const range = blockByStateId(stateId)
+    const range = Blocks.byStateId(stateId)
     const name = range?.name ?? "unknown"
     const args = [x, y, z, stateId, name, range?.shape === 1] as const
     if (name === "chest" || name === "trapped_chest" || name === "ender_chest") {
@@ -228,7 +227,7 @@ export class World {
     chunk?.setBlockState(x & 15, y, z & 15, stateId)
     // state-only changes (facing, lit, power) keep the block entity;
     // only a different block type loses it
-    if (previous !== undefined && blockByStateId(previous)?.name !== blockByStateId(stateId)?.name) {
+    if (previous !== undefined && Blocks.byStateId(previous)?.name !== Blocks.byStateId(stateId)?.name) {
       this.blockEntities.get(chunkKey)?.delete(localEntityKey(x, y, z))
     }
   }

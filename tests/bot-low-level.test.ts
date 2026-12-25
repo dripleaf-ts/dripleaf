@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import { createBot, OfflineAuth, Villager } from "dripleaf"
-import { ENTITY_TYPE_NAMES, PlayServerboundChatCommandPacket, blockByName } from "@dripleaf/protocol"
+import { Blocks, EntityTypes, PlayServerboundChatCommandPacket } from "@dripleaf/protocol"
 import type { Chunk } from "../packages/bot/src/chunk"
 
 describe("low level bot actions", () => {
@@ -8,7 +8,7 @@ describe("low level bot actions", () => {
     const bot = createBot({ host: "localhost", auth: new OfflineAuth("LowLevel"), physics: false })
     const sent: { sequence: number }[] = []
     bot.connection.send = (packet) => sent.push(packet.data as { sequence: number })
-    bot.world.chunks.set("0,0", { getBlockState: () => blockByName("stone")!.min } as unknown as Chunk)
+    bot.world.chunks.set("0,0", { getBlockState: () => Blocks.byName("stone")!.min } as unknown as Chunk)
     const block = bot.blockAt(0, 64, 0)!
 
     block.use({ sequence: 13 })
@@ -34,7 +34,7 @@ describe("low level bot actions", () => {
     bot.entityViews.spawn({
       entityId: 7,
       uuid: "villager-uuid",
-      type: ENTITY_TYPE_NAMES.indexOf("villager"),
+      type: EntityTypes.byName("villager")!.id,
       x: 1,
       y: 2,
       z: 3,
@@ -71,7 +71,7 @@ describe("low level bot actions", () => {
     bot.entityViews.spawn({
       entityId: 8,
       uuid: "trader",
-      type: ENTITY_TYPE_NAMES.indexOf("wandering_trader"),
+      type: EntityTypes.byName("wandering_trader")!.id,
       x: 0,
       y: 0,
       z: 0,

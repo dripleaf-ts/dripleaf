@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { createBot, itemId } from "dripleaf"
+import { createBot, Items } from "dripleaf"
 import { waitForEvent } from "../wait-for"
 
 const enabled = process.env.DRIPLEAF_INTEGRATION === "1"
@@ -36,7 +36,7 @@ describe.skipIf(!enabled)("real server", () => {
         expect(bot.dimension.name).toBe("minecraft:overworld")
         expect(bot.world.minY).toBe(-64)
 
-        const stone = itemId("stone")
+        const stone = Items.byName("stone")?.id
         if (stone === undefined) throw new Error("stone item is missing")
         const given = new Promise<void>((resolve, reject) => {
           const stops: (() => void)[] = []

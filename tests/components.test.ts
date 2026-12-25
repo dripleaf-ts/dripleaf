@@ -8,10 +8,10 @@ import {
   type DataComponentPatch,
   type ItemStack,
 } from "@dripleaf/components"
-import { COMPONENT_TYPES, componentTypeId, componentTypeName } from "@dripleaf/registry"
+import { ComponentTypes } from "@dripleaf/registry"
 
 const id = (name: string): number => {
-  const value = componentTypeId(name)
+  const value = ComponentTypes.byName(name)?.id
   if (value === undefined) throw new Error(`no component ${name}`)
   return value
 }
@@ -28,11 +28,11 @@ function text(value: string): NbtValue {
 
 describe("component registry", () => {
   test("maps ids both ways", () => {
-    expect(COMPONENT_TYPES).toHaveLength(122)
-    expect(componentTypeName(0)).toBe("custom_data")
-    expect(componentTypeId("minecraft:custom_data")).toBe(0)
-    expect(componentTypeId("damage")).toBe(3)
-    expect(componentTypeName(9999)).toBeUndefined()
+    expect(ComponentTypes.all).toHaveLength(122)
+    expect(ComponentTypes.byId(0)?.name).toBe("custom_data")
+    expect(ComponentTypes.byName("minecraft:custom_data")?.id).toBe(0)
+    expect(ComponentTypes.byName("damage")?.id).toBe(3)
+    expect(ComponentTypes.byId(9999)).toBeUndefined()
   })
 })
 

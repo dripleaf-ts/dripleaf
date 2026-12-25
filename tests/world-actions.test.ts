@@ -1,12 +1,12 @@
 import { describe, expect, test } from "bun:test"
-import { blockByName, type SendablePacket } from "@dripleaf/protocol"
+import { Blocks, type SendablePacket } from "@dripleaf/protocol"
 import { ChestBlock, ContainerBlock, WorkstationBlock, World } from "../packages/bot/src/world"
 import type { Chunk } from "../packages/bot/src/chunk"
 
 describe("typed world actions", () => {
   test("only screen-opening blocks expose open and send immediately", () => {
     const world = new World()
-    world.chunks.set("0,0", { getBlockState: () => blockByName("chest")!.min } as unknown as Chunk)
+    world.chunks.set("0,0", { getBlockState: () => Blocks.byName("chest")!.min } as unknown as Chunk)
     const sent: SendablePacket[] = []
     world.setConnection(
       (packet) => sent.push(packet),
@@ -25,17 +25,17 @@ describe("typed world actions", () => {
 
   test("ordinary blocks do not expose open", () => {
     const world = new World()
-    world.chunks.set("0,0", { getBlockState: () => blockByName("stone")!.min } as unknown as Chunk)
+    world.chunks.set("0,0", { getBlockState: () => Blocks.byName("stone")!.min } as unknown as Chunk)
 
     expect("open" in world.getBlock(0, 64, 0)!).toBe(false)
   })
 
   test("specializes every dyed shulker box, chests, and workstations", () => {
     const world = new World()
-    let blockName = "chest"
-    world.chunks.set("0,0", { getBlockState: () => blockByName(blockName)!.min } as unknown as Chunk)
+    let targetBlock = "chest"
+    world.chunks.set("0,0", { getBlockState: () => Blocks.byName(targetBlock)!.min } as unknown as Chunk)
     expect(world.getBlock(0, 64, 0)).toBeInstanceOf(ChestBlock)
-    blockName = "crafting_table"
+    targetBlock = "crafting_table"
     expect(world.getBlock(0, 64, 0)).toBeInstanceOf(WorkstationBlock)
     for (const color of [
       "white",
@@ -55,7 +55,7 @@ describe("typed world actions", () => {
       "red",
       "black",
     ]) {
-      blockName = `${color}_shulker_box`
+      targetBlock = `${color}_shulker_box`
       expect(world.getBlock(0, 64, 0)).toBeInstanceOf(ContainerBlock)
     }
     expect(world.getBlock(0, 64, 0)?.attached).toBe(false)
@@ -63,7 +63,7 @@ describe("typed world actions", () => {
 
   test("forwards exact interaction options", () => {
     const world = new World()
-    world.chunks.set("0,0", { getBlockState: () => blockByName("stone")!.min } as unknown as Chunk)
+    world.chunks.set("0,0", { getBlockState: () => Blocks.byName("stone")!.min } as unknown as Chunk)
     const sent: SendablePacket[] = []
     world.setConnection(
       (packet) => sent.push(packet),
@@ -94,7 +94,7 @@ describe("typed world actions", () => {
 
   test("block actions send each requested action and share the world sequence", () => {
     const world = new World()
-    world.chunks.set("0,0", { getBlockState: () => blockByName("stone")!.min } as unknown as Chunk)
+    world.chunks.set("0,0", { getBlockState: () => Blocks.byName("stone")!.min } as unknown as Chunk)
     const sent: SendablePacket[] = []
     let sequence = 0
     world.setConnection(

@@ -1,45 +1,37 @@
 import { describe, expect, test } from "bun:test"
-import { BLOCK_STATE_COUNT, blockName, blockProperties, blockProperty, blockStateInfo } from "@dripleaf/registry"
 import {
-  ATTRIBUTE_NAMES,
-  BIOME_NAMES,
-  BLOCK_NAMES,
-  ENTITY_TYPE_NAMES,
-  ITEM_NAMES,
-  MENU_NAMES,
-  MOB_EFFECT_NAMES,
-  PARTICLE_TYPE_NAMES,
-  attributeName,
-  biomeName,
-  blockTypeName,
-  entityTypeName,
-  menuName,
-  mobEffectName,
-  particleTypeName,
+  Attributes,
+  Biomes,
+  Blocks,
+  BlockStates,
+  EntityTypes,
+  Items,
+  Menus,
+  MobEffects,
+  Particles,
 } from "@dripleaf/registry"
 
 describe("block state properties", () => {
   test("stone has no properties", () => {
-    expect(blockName(1)).toBe("stone")
-    expect(blockProperties(1)).toEqual({})
-    expect(blockStateInfo(1)).toEqual({ name: "stone", properties: {} })
+    expect(BlockStates.byId(1).name).toBe("stone")
+    expect(BlockStates.byId(1).properties).toEqual({})
   })
 
   test("grass_block decodes snowy", () => {
-    expect(blockProperties(8)).toEqual({ snowy: "true" })
-    expect(blockProperties(9)).toEqual({ snowy: "false" })
-    expect(blockProperty(9, "snowy")).toBe("false")
+    expect(BlockStates.byId(8).properties).toEqual({ snowy: "true" })
+    expect(BlockStates.byId(9).properties).toEqual({ snowy: "false" })
+    expect(BlockStates.byId(9).property("snowy")).toBe("false")
   })
 
   test("oak_stairs decodes all four properties", () => {
-    expect(blockName(5463)).toBe("oak_stairs")
-    expect(blockProperties(5463)).toEqual({
+    expect(BlockStates.byId(5463).name).toBe("oak_stairs")
+    expect(BlockStates.byId(5463).properties).toEqual({
       facing: "north",
       half: "top",
       shape: "straight",
       waterlogged: "true",
     })
-    expect(blockProperties(5464)).toEqual({
+    expect(BlockStates.byId(5464).properties).toEqual({
       facing: "north",
       half: "top",
       shape: "straight",
@@ -48,26 +40,25 @@ describe("block state properties", () => {
   })
 
   test("oak_slab mixed-radix order matches vanilla", () => {
-    expect(blockStateInfo(15180)).toEqual({
-      name: "oak_slab",
-      properties: { type: "bottom", waterlogged: "false" },
-    })
-    expect(blockProperty(15180, "type")).toBe("bottom")
-    expect(blockProperty(15180, "nope")).toBeUndefined()
+    expect(BlockStates.byId(15180).name).toBe("oak_slab")
+    expect(BlockStates.byId(15180).properties).toEqual({ type: "bottom", waterlogged: "false" })
+    expect(BlockStates.byId(15180).property("type")).toBe("bottom")
+    expect(BlockStates.byId(15180).property("nope")).toBeUndefined()
   })
 
   test("unknown state falls back", () => {
-    expect(blockName(999_999)).toBe("unknown")
-    expect(blockProperties(999_999)).toEqual({})
-    expect(blockProperty(999_999, "facing")).toBeUndefined()
-    expect(blockStateInfo(-1)).toEqual({ name: "unknown", properties: {} })
+    expect(BlockStates.byId(999_999).name).toBe("unknown")
+    expect(BlockStates.byId(999_999).properties).toEqual({})
+    expect(BlockStates.byId(999_999).property("facing")).toBeUndefined()
+    expect(BlockStates.byId(-1).name).toBe("unknown")
+    expect(BlockStates.byId(-1).properties).toEqual({})
   })
 
   test("every state id resolves to a block name", () => {
-    expect(BLOCK_STATE_COUNT).toBe(35_723)
+    expect(BlockStates.count).toBe(35_723)
     let missing = 0
-    for (let id = 0; id < BLOCK_STATE_COUNT; id++) {
-      if (blockName(id) === "unknown") missing++
+    for (let id = 0; id < BlockStates.count; id++) {
+      if (BlockStates.byId(id).name === "unknown") missing++
     }
     expect(missing).toBe(0)
   })
@@ -75,36 +66,35 @@ describe("block state properties", () => {
 
 describe("registry names", () => {
   test("item and block names", () => {
-    expect(ITEM_NAMES[0]).toBe("air")
-    expect(ITEM_NAMES[1]).toBe("stone")
-    expect(BLOCK_NAMES[1]).toBe("stone")
-    expect(blockTypeName(1)).toBe("stone")
-    expect(blockTypeName(999_999)).toBeUndefined()
+    expect(Items.byId(0)?.name).toBe("air")
+    expect(Items.byId(1)?.name).toBe("stone")
+    expect(Blocks.byStateId(1)?.name).toBe("stone")
+    expect(Blocks.byStateId(999_999)).toBeUndefined()
   })
 
   test("entity types", () => {
-    expect(ENTITY_TYPE_NAMES.length).toBe(161)
-    expect(entityTypeName(0)).toBe("acacia_boat")
-    expect(entityTypeName(2)).toBe("allay")
-    expect(entityTypeName(160)).toBe("fishing_bobber")
+    expect(EntityTypes.length).toBe(161)
+    expect(EntityTypes.byId(0)?.name).toBe("acacia_boat")
+    expect(EntityTypes.byId(2)?.name).toBe("allay")
+    expect(EntityTypes.byId(160)?.name).toBe("fishing_bobber")
   })
 
   test("biomes use datapack order", () => {
-    expect(BIOME_NAMES.length).toBe(67)
-    expect(biomeName(0)).toBe("badlands")
-    expect(biomeName(41)).toBe("plains")
-    expect(biomeName(66)).toBe("wooded_badlands")
+    expect(Biomes.length).toBe(67)
+    expect(Biomes.byId(0)?.name).toBe("badlands")
+    expect(Biomes.byId(41)?.name).toBe("plains")
+    expect(Biomes.byId(66)?.name).toBe("wooded_badlands")
   })
 
   test("attributes, effects, menus, particles", () => {
-    expect(ATTRIBUTE_NAMES.length).toBe(40)
-    expect(attributeName(1)).toBe("armor")
-    expect(MOB_EFFECT_NAMES.length).toBe(40)
-    expect(mobEffectName(0)).toBe("speed")
-    expect(MENU_NAMES.length).toBe(25)
-    expect(menuName(8)).toBe("anvil")
-    expect(PARTICLE_TYPE_NAMES.length).toBe(128)
-    expect(particleTypeName(0)).toBe("angry_villager")
-    expect(particleTypeName(127)).toBe("sulfur_cube_goo")
+    expect(Attributes.length).toBe(40)
+    expect(Attributes.byId(1)?.name).toBe("armor")
+    expect(MobEffects.length).toBe(40)
+    expect(MobEffects.byId(0)?.name).toBe("speed")
+    expect(Menus.length).toBe(25)
+    expect(Menus.byId(8)?.name).toBe("anvil")
+    expect(Particles.length).toBe(128)
+    expect(Particles.byId(0)?.name).toBe("angry_villager")
+    expect(Particles.byId(127)?.name).toBe("sulfur_cube_goo")
   })
 })

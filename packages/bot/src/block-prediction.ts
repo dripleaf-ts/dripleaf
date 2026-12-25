@@ -1,4 +1,4 @@
-import { AIR, type Vec3 } from "@dripleaf/protocol"
+import { Blocks, type Vec3 } from "@dripleaf/protocol"
 import { placementPosition, type HitResult } from "./raycast"
 import type { World } from "./world"
 
@@ -50,7 +50,7 @@ export class BlockPrediction {
 
   static forWorld(world: World): BlockPrediction {
     return new BlockPrediction({
-      // out-of-vertical-range would read back as synthetic AIR from
+      // out-of-vertical-range would read back as synthetic air from
       // World.getBlock; predictions there must not queue phantom entries
       getBlock: (pos) =>
         pos.y < world.minY || pos.y >= world.minY + world.height
@@ -104,7 +104,7 @@ export class BlockPrediction {
   }
 
   predictDig(pos: Vec3, seq?: number): PredictionResult | null {
-    return this.predict(pos, AIR, seq)
+    return this.predict(pos, Blocks.byName("air")!.min, seq)
   }
 
   handleBlockUpdate(packet: { position: Vec3; stateId: number }): void {

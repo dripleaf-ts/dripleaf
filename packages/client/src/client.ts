@@ -11,7 +11,6 @@ import {
   decodePacket,
   PROTOCOL_VERSION,
   commandTreeFromPacket,
-  packetName,
   type ChatComponent,
   type ChunkData,
   type ItemStack,
@@ -1086,7 +1085,7 @@ export class Client {
         "packet",
         packet ??
           ({
-            name: packetName(this.state, "toClient", id) ?? "unknown",
+            name: packetClassFor(this.state, "toClient", id)?.name ?? "unknown",
             state: this.state,
             id,
             data: decoded.payload,
@@ -1096,7 +1095,7 @@ export class Client {
       if (packet) dispatchPacket(this, packet)
     } catch (error) {
       const cause = error as Error
-      const label = id >= 0 ? (packetName(this.state, "toClient", id) ?? "unknown") : "unknown"
+      const label = id >= 0 ? (packetClassFor(this.state, "toClient", id)?.name ?? "unknown") : "unknown"
       const context = id >= 0 ? `${this.state} 0x${id.toString(16)} ${label}` : this.state
       const wrapped = new ProtocolError(
         `failed to handle ${context}: ${cause.message}`,

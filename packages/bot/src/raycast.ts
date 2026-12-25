@@ -1,5 +1,5 @@
 import type { AABB, Vec3 } from "@dripleaf/protocol"
-import { blockOutlineBoxes } from "@dripleaf/protocol"
+import { BlockStates } from "@dripleaf/protocol"
 import type { World } from "./world"
 
 export type BlockDirection = 0 | 1 | 2 | 3 | 4 | 5
@@ -54,7 +54,7 @@ export function raycast(world: World, origin: Vec3, direction: Vec3, maxDistance
       for (let z = minZ; z <= maxZ; z++) {
         const block = world.getBlock(x, y, z)
         if (!block) continue
-        for (const box of blockOutlineBoxes(block.stateId)) {
+        for (const box of BlockStates.byId(block.stateId).outlineBoxes) {
           const hit = clipBox(origin, dir, maxDistance, box, { x, y, z })
           if (hit && (!best || hit.distance < best.distance)) best = hit
         }

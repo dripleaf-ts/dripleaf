@@ -2,10 +2,11 @@
 export type BlockShape = 0 | 1
 
 export interface BlockRange {
-  min: number
-  max: number
-  name: string
-  shape: BlockShape
+  readonly min: number
+  readonly max: number
+  readonly name: string
+  readonly shape: BlockShape
+  readonly solid: boolean
 }
 
 
@@ -1298,24 +1299,26 @@ const RAW: readonly (readonly [number, number, string, BlockShape])[] = [
   [35722, 35722, "firefly_bush", 0],
 ]
 
-export const BLOCKS: readonly BlockRange[] = RAW.map(([min, max, name, shape]) => ({ min, max, name, shape }))
+const ALL: readonly BlockRange[] = RAW.map(([min, max, name, shape]) => ({
+  min,
+  max,
+  name,
+  shape,
+  solid: shape === 1,
+}))
 
-const byName = new Map(BLOCKS.map((b) => [b.name, b]))
-const byState = new Map<number, BlockRange>()
-for (const block of BLOCKS) {
-  for (let id = block.min; id <= block.max; id++) byState.set(id, block)
+const byNameMap = new Map(ALL.map((b) => [b.name, b]))
+const byStateMap = new Map<number, BlockRange>()
+for (const block of ALL) {
+  for (let id = block.min; id <= block.max; id++) byStateMap.set(id, block)
 }
 
-export const AIR = 0
-
-export function blockByStateId(id: number): BlockRange | undefined {
-  return byState.get(id)
-}
-
-export function blockByName(name: string): BlockRange | undefined {
-  return byName.get(name.startsWith("minecraft:") ? name.slice(10) : name)
-}
-
-export function isSolidState(id: number): boolean {
-  return blockByStateId(id)?.shape === 1
+export const Blocks = {
+  all: ALL,
+  byName(name: string): BlockRange | undefined {
+    return byNameMap.get(name.startsWith("minecraft:") ? name.slice(10) : name)
+  },
+  byStateId(id: number): BlockRange | undefined {
+    return byStateMap.get(id)
+  },
 }

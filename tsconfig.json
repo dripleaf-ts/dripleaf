@@ -29,9 +29,5 @@
       "dripleaf": ["packages/bot/src/index.ts"]
     }
   },
-  "include": [
-    "packages/*/src/**/*.ts",
-    "examples/*/src/**/*.ts",
-    "tests/**/*.ts",
-  ]
+  "include": ["packages/*/src/**/*.ts", "examples/*/src/**/*.ts", "tests/**/*.ts"]
 }

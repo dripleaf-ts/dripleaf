@@ -2,9 +2,8 @@ import { describe, expect, test } from "bun:test"
 import { Reader, Writer } from "@dripleaf/codec"
 import { crc32c, hashedStack } from "@dripleaf/components"
 import { type DataComponentPatch, type ItemStack } from "@dripleaf/components"
-import { componentTypeId } from "@dripleaf/registry"
+import { ComponentTypes, Items } from "@dripleaf/registry"
 import { type SendablePacket } from "../packages/protocol/src/packets"
-import { itemId } from "@dripleaf/registry"
 import {
   ClickMode,
   ClickType,
@@ -80,7 +79,7 @@ const item = (
 const emptyPatch = (): DataComponentPatch => ({ added: new Map(), removed: new Set() })
 
 const componentId = (name: string): number => {
-  const id = componentTypeId(name)
+  const id = ComponentTypes.byName(name)?.id
   if (id === undefined) throw new Error(`no component ${name}`)
   return id
 }
@@ -592,8 +591,8 @@ describe("shift click quick move", () => {
   })
 
   test("a recipe book rejects items the station cannot smelt", () => {
-    const beef = itemId("beef")!
-    const ironOre = itemId("iron_ore")!
+    const beef = Items.byName("beef")!.id
+    const ironOre = Items.byName("iron_ore")!.id
     const book = { canSmelt: (_menuType: number, id: number) => id === beef }
     const host = new FakeHost()
     const window = windowOf(host, 4, 3 + 36)
