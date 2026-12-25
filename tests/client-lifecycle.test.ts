@@ -5,6 +5,17 @@ import { Client } from "@dripleaf/client"
 
 const profile = { username: "Test", uuid: "00000000-0000-0000-0000-000000000001" }
 
+test("settling a cancelled connection preserves the next connection's abort listener", async () => {
+  const client = new Client({ host: "localhost", auth: { getProfile: () => new Promise(() => {}) } })
+  const first = client.connect(new AbortController().signal)
+  client.quit("first cancelled")
+  const controller = new AbortController()
+  const second = client.connect(controller.signal)
+  await expect(first).rejects.toThrow("first cancelled")
+  controller.abort(new Error("second cancelled"))
+  await expect(second).rejects.toThrow("second cancelled")
+})
+
 test("quitting while authentication is pending cancels the connection attempt", async () => {
   let resolveProfile!: (value: typeof profile) => void
   const pendingProfile = new Promise<typeof profile>((resolve) => {

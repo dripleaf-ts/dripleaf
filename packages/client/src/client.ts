@@ -632,14 +632,13 @@ export class Client {
         else this.cleanup({ reason: reason.message })
       }
       signal.addEventListener("abort", abort, { once: true })
-      this.connectAbortCleanup = () => signal.removeEventListener("abort", abort)
+      const cleanup = () => {
+        signal.removeEventListener("abort", abort)
+        if (this.connectAbortCleanup === cleanup) this.connectAbortCleanup = undefined
+      }
+      this.connectAbortCleanup = cleanup
+      void promise.then(cleanup, cleanup)
     }
-    promise
-      .finally(() => {
-        this.connectAbortCleanup?.()
-        this.connectAbortCleanup = undefined
-      })
-      .catch(() => {})
     this.startConnectTimer(this.options.host, this.options.port)
 
     const begin = async () => {
