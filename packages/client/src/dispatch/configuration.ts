@@ -31,7 +31,7 @@ export const configurationHandlers = {
   finish_configuration: (client) => {
     if (client.state === "configuration") {
       client.connection.send(new ConfigurationServerboundFinishConfigurationPacket(undefined))
-      client.setState("play")
+      client.state = "play"
       client.events.emit("configurationEnd", undefined)
     }
   },
@@ -52,7 +52,7 @@ export const configurationHandlers = {
     client.social.resetPendingAcknowledgements()
   },
   start_configuration: (client) => {
-    client.setState("configuration")
+    client.state = "configuration"
     client.connection.send(new PlayServerboundConfigurationAcknowledgedPacket(undefined))
     client.events.emit("configurationStart", undefined)
   },

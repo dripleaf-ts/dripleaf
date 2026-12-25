@@ -5,6 +5,17 @@ import { Client } from "@dripleaf/client"
 
 const profile = { username: "Test", uuid: "00000000-0000-0000-0000-000000000001" }
 
+test("settling a cancelled connection preserves the next connection's abort listener", async () => {
+  const client = new Client({ host: "localhost", auth: { getProfile: () => new Promise(() => {}) } })
+  const first = client.connect(new AbortController().signal)
+  client.quit("first cancelled")
+  const controller = new AbortController()
+  const second = client.connect(controller.signal)
+  await expect(first).rejects.toThrow("first cancelled")
+  controller.abort(new Error("second cancelled"))
+  await expect(second).rejects.toThrow("second cancelled")
+})
+
 test("quitting while authentication is pending cancels the connection attempt", async () => {
   let resolveProfile!: (value: typeof profile) => void
   const pendingProfile = new Promise<typeof profile>((resolve) => {
@@ -28,6 +39,54 @@ test("quitting while authentication is pending cancels the connection attempt", 
     await new Promise<void>((resolve) => setImmediate(resolve))
     expect(client.socket).toBeUndefined()
     expect(connections).toBe(0)
+  } finally {
+    client.quit()
+    await new Promise<void>((resolve) => server.close(() => resolve()))
+  }
+})
+
+test("connect aborts before authentication and does not poison the next attempt", async () => {
+  const client = new Client({ host: "localhost", auth: { getProfile: async () => profile } })
+  const controller = new AbortController()
+  controller.abort()
+  await expect(client.connect(controller.signal)).rejects.toThrow()
+  const pending = client.connect()
+  client.quit("stop")
+  await expect(pending).rejects.toThrow("stop")
+})
+
+test("connect aborts pending authentication and cleans up its signal listener", async () => {
+  let finishAuth!: (value: typeof profile) => void
+  const client = new Client({
+    host: "localhost",
+    auth: { getProfile: () => new Promise((resolve) => (finishAuth = resolve)) },
+  })
+  const controller = new AbortController()
+  const connecting = client.connect(controller.signal)
+  controller.abort(new Error("cancelled"))
+  await expect(connecting).rejects.toThrow("cancelled")
+  finishAuth(profile)
+  await new Promise<void>((resolve) => setImmediate(resolve))
+  expect(client.socket).toBeUndefined()
+  const next = client.connect()
+  client.quit()
+  await expect(next).rejects.toThrow("quit")
+})
+
+test("connect abort destroys an in-flight socket", async () => {
+  const server = createServer()
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
+  const address = server.address()
+  if (!address || typeof address === "string") throw new Error("expected TCP address")
+  const client = new Client({ host: "127.0.0.1", port: address.port, auth: { getProfile: async () => profile } })
+  const controller = new AbortController()
+  try {
+    const connecting = client.connect(controller.signal)
+    await new Promise<void>((resolve) => server.once("connection", () => resolve()))
+    controller.abort(new Error("cancelled"))
+    await expect(connecting).rejects.toThrow("cancelled")
+    await new Promise<void>((resolve) => setImmediate(resolve))
+    expect(client.socket).toBeUndefined()
   } finally {
     client.quit()
     await new Promise<void>((resolve) => server.close(() => resolve()))

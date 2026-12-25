@@ -35,9 +35,9 @@ Pass `resourcePackHandler(pack, respond)` to send your own `ResourcePackStatus` 
 
 ## Connection
 
-### bot.connect() → Promise<AuthProfile>
+### bot.connect(signal?) → Promise<AuthProfile>
 
-Connects and resolves with the profile (`{ username, uuid, accessToken? }`) once the bot spawns. Rejects on disconnect/kick/timeout. Safe to call again after `quit()`.
+Connects and resolves with the profile (`{ username, uuid, accessToken? }`) once the bot spawns. Rejects on disconnect/kick/timeout or when the optional `AbortSignal` is aborted. An already-aborted signal rejects without starting authentication; aborting during authentication or connection cancels that attempt. The signal is detached when the attempt settles and does not affect later connects. Safe to call again after `quit()`.
 
 ### bot.quit(reason = "quit")
 
