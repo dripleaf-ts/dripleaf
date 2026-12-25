@@ -46,7 +46,10 @@ test("connect aborts before authentication and does not poison the next attempt"
 
 test("connect aborts pending authentication and cleans up its signal listener", async () => {
   let finishAuth!: (value: typeof profile) => void
-  const client = new Client({ host: "localhost", auth: { getProfile: () => new Promise((resolve) => (finishAuth = resolve)) } })
+  const client = new Client({
+    host: "localhost",
+    auth: { getProfile: () => new Promise((resolve) => (finishAuth = resolve)) },
+  })
   const controller = new AbortController()
   const connecting = client.connect(controller.signal)
   controller.abort(new Error("cancelled"))

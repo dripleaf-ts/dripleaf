@@ -634,10 +634,12 @@ export class Client {
       signal.addEventListener("abort", abort, { once: true })
       this.connectAbortCleanup = () => signal.removeEventListener("abort", abort)
     }
-    promise.finally(() => {
-      this.connectAbortCleanup?.()
-      this.connectAbortCleanup = undefined
-    }).catch(() => {})
+    promise
+      .finally(() => {
+        this.connectAbortCleanup?.()
+        this.connectAbortCleanup = undefined
+      })
+      .catch(() => {})
     this.startConnectTimer(this.options.host, this.options.port)
 
     const begin = async () => {
@@ -1031,7 +1033,7 @@ export class Client {
     this.connection.send(new PlayServerboundChatCommandPacket({ command: text }))
   }
 
-  setState(state: State): void {
+  private setState(state: State): void {
     this.state = state
   }
 
