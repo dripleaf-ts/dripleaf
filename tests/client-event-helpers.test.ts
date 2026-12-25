@@ -1,0 +1,45 @@
+import { describe, expect, test } from "bun:test"
+import { Client } from "../packages/client/src/client"
+import { PlayClientboundSetHealthPacket, PlayClientboundSetExperiencePacket } from "dripleaf"
+
+describe("client event helpers", () => {
+  test("waitFor infers payload and cleans up after a matching event", async () => {
+    const client = new Client({ host: "localhost" })
+    const pending = client.waitFor("health", { predicate: (health) => health.health < 10 })
+    client.events.emit("health", { health: 5, food: 20, saturation: 1 })
+    expect((await pending).health).toBe(5)
+    expect(client.events.listenerCount("health")).toBe(0)
+    expect(client.events.listenerCount("end")).toBe(0)
+  })
+
+  test("waitFor cleans up on predicate error, timeout, abort, and disconnect", async () => {
+    const client = new Client({ host: "localhost" })
+    const predicateError = new Error("predicate")
+    const failedPredicate = client.waitFor("health", {
+      predicate: () => {
+        throw predicateError
+      },
+    })
+    client.events.emit("health", { health: 20, food: 20, saturation: 1 })
+    await expect(failedPredicate).rejects.toBe(predicateError)
+    await expect(client.waitFor("health", { timeout: 1 })).rejects.toThrow("timed out")
+    const controller = new AbortController()
+    const aborted = client.waitFor("health", { signal: controller.signal })
+    controller.abort()
+    await expect(aborted).rejects.toThrow("aborted")
+    const disconnected = client.waitFor("health")
+    client.events.emit("end", {})
+    await expect(disconnected).rejects.toThrow("connection closed")
+    expect(client.events.listenerCount("health")).toBe(0)
+    expect(client.events.listenerCount("end")).toBe(0)
+  })
+
+  test("onPacket filters by packet class and narrows packet data", () => {
+    const client = new Client({ host: "localhost" })
+    const received: number[] = []
+    client.onPacket(PlayClientboundSetHealthPacket, (packet) => received.push(packet.data.health))
+    client.events.emit("packet", new PlayClientboundSetExperiencePacket({ progress: 0.5, level: 2, total: 3 }))
+    client.events.emit("packet", new PlayClientboundSetHealthPacket({ health: 8, food: 20, saturation: 1 }))
+    expect(received).toEqual([8])
+  })
+})

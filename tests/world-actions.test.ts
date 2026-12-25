@@ -1,6 +1,15 @@
 import { describe, expect, test } from "bun:test"
 import { Blocks, type SendablePacket } from "@dripleaf/protocol"
-import { ChestBlock, ContainerBlock, WorkstationBlock, World } from "../packages/bot/src/world"
+import {
+  AnvilBlock,
+  BeaconBlock,
+  ChestBlock,
+  ContainerBlock,
+  HangingSignBlock,
+  SignBlock,
+  WorkstationBlock,
+  World,
+} from "../packages/bot/src/world"
 import type { Chunk } from "../packages/bot/src/chunk"
 
 describe("typed world actions", () => {
@@ -131,5 +140,40 @@ describe("typed world actions", () => {
         sequence: 4,
       },
     ])
+  })
+
+  test("specializes signs, anvils, and beacons with their block actions", () => {
+    const world = new World()
+    let name = "oak_wall_sign"
+    world.chunks.set("0,0", { getBlockState: () => Blocks.byName[name]!.min } as unknown as Chunk)
+    const sent: SendablePacket[] = []
+    world.setConnection(
+      (packet) => sent.push(packet),
+      () => 1,
+    )
+
+    const sign = world.blockAt(1, 64, 2)
+    expect(sign).toBeInstanceOf(SignBlock)
+    if (!(sign instanceof SignBlock)) throw new Error("sign was not specialized")
+    sign.updateText(["front"], 0)
+    sign.updateText(["back"], 1)
+    expect(sent.slice(0, 2).map((packet) => packet.data)).toEqual([
+      { position: { x: 1, y: 64, z: 2 }, lines: ["front", "", "", ""], slot: 1 },
+      { position: { x: 1, y: 64, z: 2 }, lines: ["back", "", "", ""], slot: 0 },
+    ])
+
+    name = "oak_hanging_sign"
+    expect(world.blockAt(1, 64, 2)).toBeInstanceOf(HangingSignBlock)
+    name = "chipped_anvil"
+    const anvil = world.blockAt(1, 64, 2)
+    expect(anvil).toBeInstanceOf(AnvilBlock)
+    if (!(anvil instanceof AnvilBlock)) throw new Error("anvil was not specialized")
+    anvil.rename("tool")
+    name = "beacon"
+    const beacon = world.blockAt(1, 64, 2)
+    expect(beacon).toBeInstanceOf(BeaconBlock)
+    if (!(beacon instanceof BeaconBlock)) throw new Error("beacon was not specialized")
+    beacon.setEffect(0)
+    expect(sent.slice(2).map((packet) => packet.name)).toEqual(["rename_item", "set_beacon"])
   })
 })

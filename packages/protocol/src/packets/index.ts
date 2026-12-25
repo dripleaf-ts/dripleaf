@@ -39,3 +39,4 @@ export interface PacketClass<D = unknown, TDirection extends Direction = Directi
 }
 
 export type PacketDataOf<C> = C extends { read(reader: Reader): { data: infer D } } ? D : never
+export { Packet } from "./packet"

@@ -37,6 +37,7 @@ import {
   type AuthProfile,
 } from "@dripleaf/auth"
 import { Emitter } from "./events"
+import { Packet } from "@dripleaf/protocol"
 import { ProtocolFlows, type ResourcePackInfo } from "./flows"
 import { ChatSocialState } from "./chat-social"
 import { Connection } from "./connection"
@@ -204,7 +205,6 @@ export interface ClientEvents {
   gameState: { reason: number; value: number }
   keepAlive: { id: bigint }
   message: ChatMessageEvent
-  chat: { username: string; message: string }
   chatSessionReady: { sessionId: string }
   playerInfo: { action: number; players: ClientPlayerInfo[] }
   playerRemove: { players: string[] }
@@ -535,8 +535,55 @@ export class Client {
     return this
   }
 
-  // no waitFor/onPacket helpers by design: subscribe with on()/once() and
-  // decode packet instances from the "packet" event yourself if needed
+  waitFor<K extends keyof ClientEvents>(
+    event: K,
+    options: { predicate?: (value: ClientEvents[K]) => boolean; timeout?: number; signal?: AbortSignal } = {},
+  ): Promise<ClientEvents[K]> {
+    return new Promise((resolve, reject) => {
+      const cleanup = () => {
+        clearTimeout(timer)
+        this.off(event, listener)
+        this.off("end", onEnd)
+        options.signal?.removeEventListener("abort", onAbort)
+      }
+      const listener = (value: ClientEvents[K]) => {
+        try {
+          if (options.predicate && !options.predicate(value)) return
+          cleanup()
+          resolve(value)
+        } catch (error) {
+          cleanup()
+          reject(error)
+        }
+      }
+      const onEnd = () => {
+        cleanup()
+        reject(new Error("connection closed"))
+      }
+      const onAbort = () => {
+        cleanup()
+        reject(options.signal?.reason ?? new Error("aborted"))
+      }
+      const timer = setTimeout(() => {
+        cleanup()
+        reject(new Error(`timed out waiting for ${String(event)}`))
+      }, options.timeout ?? 30_000)
+      this.on(event, listener)
+      this.on("end", onEnd)
+      if (options.signal?.aborted) onAbort()
+      else options.signal?.addEventListener("abort", onAbort, { once: true })
+    })
+  }
+
+  onPacket<P extends Packet<unknown>>(
+    packetClass: abstract new (...args: never[]) => P,
+    handler: (packet: P) => void,
+  ): this {
+    const listener = (packet: RegisteredPacket | RawPacketInfo) => {
+      if (packet instanceof packetClass) handler(packet)
+    }
+    return this.on("packet", listener)
+  }
 
   get plugins(): readonly Plugin<never>[] {
     return [...this.loadedPlugins.keys()]
