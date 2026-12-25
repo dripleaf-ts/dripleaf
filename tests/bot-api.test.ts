@@ -35,11 +35,32 @@ describe("bot inventory API", () => {
     expect(bot.inventory.held?.item.name).toBe("stone")
     expect(bot.window).toBeUndefined()
 
-    bot.openContainer = { containerId: 4, menuType: 0, title: "Chest" }
+    bot.events.emit("openScreen", { containerId: 4, menuType: 0, title: "Chest" })
     const oldWindow = bot.window!
-    bot.openContainer = { containerId: 4, menuType: 0, title: "Replacement chest" }
+    expect(bot.window).toBe(oldWindow)
+    bot.events.emit("openScreen", { containerId: 4, menuType: 0, title: "Replacement chest" })
     expect(() => oldWindow.click(0, ClickMode.Left)).toThrow("window is no longer active")
     oldWindow.close()
     expect(bot.window?.containerId).toBe(4)
+    bot.events.emit("containerClose", { containerId: 4 })
+    expect(bot.window).toBeUndefined()
+  })
+
+  test("inventory views map existing player slots", () => {
+    const bot = new Bot({ host: "localhost", username: "InventoryViews", physics: false })
+    const items = Array.from({ length: 46 }, (_, id) => ({
+      id,
+      count: 1,
+      patch: { added: new Map(), removed: new Set<number>() },
+    }))
+    bot.inventory.slots = items
+    expect(bot.inventory.hotbar.map((item) => item?.id)).toEqual([36, 37, 38, 39, 40, 41, 42, 43, 44])
+    expect(Object.fromEntries(Object.entries(bot.inventory.armor).map(([slot, item]) => [slot, item?.id]))).toEqual({
+      boots: 8,
+      leggings: 7,
+      chestplate: 6,
+      helmet: 5,
+    })
+    expect(bot.inventory.offhand?.id).toBe(45)
   })
 })
