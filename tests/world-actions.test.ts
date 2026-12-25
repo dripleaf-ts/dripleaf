@@ -1,6 +1,9 @@
 import { describe, expect, test } from "bun:test"
 import { Blocks, type SendablePacket } from "@dripleaf/protocol"
+import { EquipmentSlot } from "@dripleaf/components"
 import {
+  Block,
+  BlockFace,
   AnvilBlock,
   BeaconBlock,
   ChestBlock,
@@ -13,6 +16,34 @@ import {
 import type { Chunk } from "../packages/bot/src/chunk"
 
 describe("typed world actions", () => {
+  test("attached blocks query NBT through the configured client path", async () => {
+    const world = new World()
+    const expected = { id: "chest" }
+    let queried: unknown
+    world.setConnection(
+      () => {},
+      () => 0,
+      async (position) => {
+        queried = position
+        return expected
+      },
+    )
+    world.chunks.set("0,0", { getBlockState: () => Blocks.byName.chest!.min } as unknown as Chunk)
+    const block = world.blockAt(2, 64, 3)!
+    expect(await block.queryNbt()).toBe(expected)
+    expect(queried).toEqual({ x: 2, y: 64, z: 3 })
+  })
+
+  test("detached blocks reject NBT queries clearly", () => {
+    const block = new Block(0, 64, 0, Blocks.byName.air!.min, "air", false)
+    expect(() => block.queryNbt()).toThrow("block interaction transport is not configured")
+  })
+
+  test("exports typed protocol action values without changing their wire values", () => {
+    expect(BlockFace.North).toBe(2)
+    expect(EquipmentSlot.Head).toBe("head")
+  })
+
   test("only screen-opening blocks expose open and send immediately", () => {
     const world = new World()
     world.chunks.set("0,0", { getBlockState: () => Blocks.byName["chest"]!.min } as unknown as Chunk)

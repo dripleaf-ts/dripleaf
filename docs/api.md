@@ -43,9 +43,9 @@ Connects and resolves with the profile (`{ username, uuid, accessToken? }`) once
 
 Disconnects, stops physics, unloads plugins. Safe to call when already disconnected.
 
-### bot.queryEntityTags(entityId) / bot.queryBlockEntityTags(position) → Promise<NbtValue>
+### entity.queryNbt() / block.queryNbt() → Promise<NbtValue>
 
-Asks the server for the entity/block-entity NBT. Resolves with the returned tag (rejects after 15s or on disconnect).
+Asks the server for the attached entity/block's NBT. Resolves with the returned tag (rejects after 15s or on disconnect).
 
 ## Events
 
