@@ -112,7 +112,5 @@ export const chatHandlers = {
   custom_chat_completions: (client, completions) => {
     client.social.applyCompletions(completions.action, completions.entries)
   },
-  command_suggestions: (client, data) => {
-    client.events.emit("commandSuggestions", data)
-  },
+  command_suggestions: () => {},
 } satisfies DispatchHandlers

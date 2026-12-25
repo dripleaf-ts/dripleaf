@@ -106,7 +106,6 @@ Subscribe with `bot.on(event, listener)` or `bot.once(event, listener)`. `bot.of
 | `dialog`                                                                                     | `Dialog \| null`                                      | Dialog shown/cleared (`bot.flows.dialogs`)                                       |
 | `resourcePack`                                                                               | `ResourcePackInfo`                                    | Server offered a resource pack                                                   |
 | `commands`                                                                                   | command tree packet                                   | Server command tree (`bot.commandRegistry`)                                      |
-| `commandSuggestions`                                                                         | `{ id, suggestions }`                                 | Raw suggestion response                                                          |
 | `tags`                                                                                       | tags packet                                           | Tag sync applied                                                                 |
 | `registry`                                                                                   | registry packet                                       | Registry sync                                                                    |
 | `configurationStart` / `configurationEnd`                                                    | —                                                     | Reconfiguration phase boundaries                                                 |
@@ -167,12 +166,14 @@ The `packet` event emits decoded packet _instances_ for known packets (raw info 
 - `bot.chat(message)` — sends chat, or a command when it starts with `/`. Signed automatically when a chat session is ready (unsigned before that, without consuming the chain).
 - `client.waitFor(event, { predicate, timeout, signal })` — waits for a matching event (30-second default); rejects on timeout, abort, predicate error, or disconnect.
 - `client.onPacket(PacketClass, handler)` — handles only decoded packets of that class; the raw `packet` event remains available.
+- `client.offPacket(PacketClass, handler)` — removes the matching typed packet listener.
 - `bot.signChatMessage(message)` — low-level: returns the signed fields without sending (consumes a chain index — prefer `chat()`).
 - `bot.refreshChatSession()` — force-refresh the managed chat certificate.
 - `bot.enableChatSigning(session?)` — take manual control of chat signing with your own `ChatSession`.
 - `bot.sendChatSessionUpdate()` — re-send the current session to the server.
-- `bot.requestCommandSuggestions(text)` → `Promise<string[]>` — server-authoritative tab completion (15s timeout). `bot.commandRegistry?.suggest(text)` uses the local command tree instead.
 - `bot.commandRegistry?.parse(input)` — parse against the server's command tree.
+
+Command suggestion packets remain available through typed packet listeners (`onPacket`/`offPacket`) and the raw `packet` event; there is no high-level request/correlation API.
 
 ## Movement and physics
 

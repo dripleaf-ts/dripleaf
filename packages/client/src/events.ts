@@ -31,6 +31,12 @@ export class Emitter<Events extends object> {
     return this
   }
 
+  offMatching<K extends keyof Events>(event: K, matches: (listener: Listener<Events[K]>) => boolean): this {
+    const set = this.listeners.get(event)
+    if (set) for (const listener of set) if (matches(listener as Listener<Events[K]>)) set.delete(listener)
+    return this
+  }
+
   emit<K extends keyof Events>(event: K, value: Events[K]): void {
     const set = this.listeners.get(event)
     if (!set) return
