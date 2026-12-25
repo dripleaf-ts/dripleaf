@@ -32,6 +32,10 @@ describe.skipIf(!enabled)("real server", () => {
         }
         expect(spawns).toHaveLength(1)
         expect(spawns[0]).toBeGreaterThan(0)
+        const player = bot.player
+        expect(player).toBeDefined()
+        expect(player).toBe(bot.entities.get(bot.entityId!))
+        expect(player?.uuid).toBe(bot.profile?.uuid)
         expect(bot.state).toBe("play")
         expect(bot.dimension.name).toBe("minecraft:overworld")
         expect(bot.world.minY).toBe(-64)
@@ -96,6 +100,7 @@ describe.skipIf(!enabled)("real server", () => {
         const respawn = waitForEvent(bot, "respawn", 10_000)
         bot.chat("/execute in minecraft:the_nether run tp @s 0 100 0")
         expect((await respawn).worldState.name).toBe("minecraft:the_nether")
+        expect(bot.player).toBe(player)
         expect(bot.world.minY).toBe(0)
         expect(bot.world.height).toBe(256)
         expect(bot.physics.fastLava).toBe(true)
@@ -104,6 +109,8 @@ describe.skipIf(!enabled)("real server", () => {
         await Promise.all([waitForEvent(bot, "position", 10_000), bot.connect()])
         expect(spawns).toHaveLength(2)
         expect(spawns[1]).toBeGreaterThan(0)
+        expect(bot.player).toBeDefined()
+        expect(bot.player).not.toBe(player)
         expect(bot.state).toBe("play")
         expect(bot.dimension.name).toBe("minecraft:the_nether")
         expect(bot.world.height).toBe(256)

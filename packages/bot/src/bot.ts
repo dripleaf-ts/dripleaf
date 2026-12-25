@@ -185,7 +185,7 @@ export class Bot extends Client {
     if (plugins) this.use(plugins)
   }
 
-  private resetWorld(): void {
+  private resetWorld(preservePlayer = false): void {
     this.positionKnown = false
     this.dead = false
     this.cameraEntityId = null
@@ -202,7 +202,7 @@ export class Bot extends Client {
     this.pendingWindowSlots.clear()
     this.vehicleState = null
     this.openContainer = undefined
-    this.entityStore.clearEntities()
+    this.entityStore.clearEntities(preservePlayer ? this.entityId : undefined)
     this.worldEvents.reset()
     this.blockPrediction.clear()
     this.world.clear()
@@ -251,8 +251,9 @@ export class Bot extends Client {
 
     this.on("spawn", (spawn) => {
       this.positionKnown = false
-      if (this.player)
-        Object.assign(this.player, {
+      const player = this.ensurePlayerEntity()
+      if (player)
+        Object.assign(player, {
           health: this.health,
           food: this.food,
           saturation: this.saturation,
@@ -263,22 +264,17 @@ export class Bot extends Client {
     })
 
     this.on("respawn", () => {
-      this.resetWorld()
+      this.resetWorld(true)
+      if (this.player) this.player.gameMode = this.gameMode
       this.applyDimension(this.dimension)
     })
 
     this.on("position", (position) => {
       this.positionKnown = true
-      if (this.player)
-        Object.assign(this.player, {
-          position: { x: position.x, y: position.y, z: position.z },
-          yaw: position.yaw,
-          pitch: position.pitch,
-          velocity: { x: position.dx, y: position.dy, z: position.dz },
-        })
       this.physics.teleport({ x: position.x, y: position.y, z: position.z })
       this.physics.yaw = position.yaw
       this.physics.pitch = position.pitch
+      this.syncPlayerEntity()
       this.physics.velocity = { x: position.dx, y: position.dy, z: position.dz }
       this.lastSent = { x: NaN, y: NaN, z: NaN, yaw: NaN, pitch: NaN }
     })
@@ -416,6 +412,11 @@ export class Bot extends Client {
         const base = this.physics.position
         const yaw = packet.yaw + (flags & 8 ? this.physics.yaw : 0)
         const pitch = Math.max(-90, Math.min(90, packet.pitch + (flags & 16 ? this.physics.pitch : 0)))
+        const velocity = this.entities.get(packet.entityId)?.velocity
+        if (velocity) {
+          this.velocity = { ...velocity }
+          this.physics.velocity = { ...velocity }
+        }
         this.applySelfPosition(
           {
             x: packet.x + (flags & 1 ? base.x : 0),
@@ -425,11 +426,6 @@ export class Bot extends Client {
           yaw,
           pitch,
         )
-        this.physics.velocity = {
-          x: packet.dx + (flags & 32 ? this.physics.velocity.x : 0),
-          y: packet.dy + (flags & 64 ? this.physics.velocity.y : 0),
-          z: packet.dz + (flags & 128 ? this.physics.velocity.z : 0),
-        }
       }
     })
     this.on("entityVelocity", (packet) => {
@@ -525,8 +521,13 @@ export class Bot extends Client {
     this.on("gameState", () => {
       if (this.player) this.player.gameMode = this.gameMode
     })
-    this.on("playerInfo", () => {
-      if (this.player) this.player.gameMode = this.gameMode
+    this.on("playerInfo", (packet) => {
+      const player = this.player
+      if (!player?.uuid) return
+      const uuid = player.uuid.replaceAll("-", "").toLowerCase()
+      const info = packet.players.find((entry) => entry.uuid.replaceAll("-", "").toLowerCase() === uuid)
+      if (info?.gamemode !== undefined)
+        player.gameMode = ["survival", "creative", "adventure", "spectator"][info.gamemode] ?? player.gameMode
     })
     this.on("scoreboardObjective", (packet) => this.scoreboard.setObjective(packet))
     this.on("scoreboardScore", (packet) => this.scoreboard.setScore(packet))
@@ -808,6 +809,7 @@ export class Bot extends Client {
     this.physics.yaw = vehicle.yaw
     this.position = { ...rider }
     this.yaw = vehicle.yaw
+    this.syncPlayerEntity()
     if (isLivingMount) {
       // living mounts are steered by rider move packets + input, not by
       // client-authoritative vehicle positions (echoing ground Y here
@@ -889,6 +891,9 @@ export class Bot extends Client {
     if (yaw !== undefined) this.physics.yaw = yaw
     if (pitch !== undefined) this.physics.pitch = pitch
     this.position = { ...position }
+    this.yaw = this.physics.yaw
+    this.pitch = this.physics.pitch
+    this.syncPlayerEntity()
     this.lastSent = { x: NaN, y: NaN, z: NaN, yaw: NaN, pitch: NaN }
   }
 
@@ -918,6 +923,8 @@ export class Bot extends Client {
     this.yaw = physics.yaw
     this.pitch = physics.pitch
     this.onGround = physics.onGround
+    this.velocity = { ...physics.velocity }
+    this.syncPlayerEntity()
     this.lastSent = { ...physics.position, yaw: physics.yaw, pitch: physics.pitch }
   }
 
@@ -991,6 +998,39 @@ export class Bot extends Client {
     this.connection.send(new PlayServerboundPaddleBoatPacket({ left, right }))
   }
 
+  private ensurePlayerEntity(): Entity | undefined {
+    if (this.entityId === undefined) return undefined
+    const current = this.entities.get(this.entityId)
+    if (current) return current
+    const type = EntityTypes.byName.player?.id
+    const profile = this.profile
+    if (type === undefined || !profile) return undefined
+    const player = this.entityStore.spawn({
+      entityId: this.entityId,
+      uuid: profile.uuid,
+      type,
+      x: this.position.x,
+      y: this.position.y,
+      z: this.position.z,
+      yaw: this.yaw,
+      pitch: this.pitch,
+      velocity: { ...this.velocity },
+    })
+    player.name = profile.username
+    player.gameMode = this.gameMode
+    return player
+  }
+
+  private syncPlayerEntity(): void {
+    const player = this.player
+    if (!player) return
+    player.position = { ...this.position }
+    player.yaw = this.yaw
+    player.pitch = this.pitch
+    player.velocity = { ...this.velocity }
+    player.onGround = this.onGround
+  }
+
   private sendPlayerInput(): void {
     const inputs =
       (this.controls.forward ? 0x01 : 0) |
@@ -1006,6 +1046,10 @@ export class Bot extends Client {
   look(yaw: number, pitch: number): void {
     this.physics.yaw = normalizeYaw(yaw)
     this.physics.pitch = Math.max(-90, Math.min(90, pitch))
+    if (this.player) {
+      this.player.yaw = this.physics.yaw
+      this.player.pitch = this.physics.pitch
+    }
   }
 
   lookAt(point: Vec3): void {

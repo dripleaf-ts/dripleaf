@@ -337,6 +337,25 @@ export class EntityViewStore {
   }
 
   spawn(packet: SpawnPayload): Entity {
+    const existing = this.entities.get(packet.entityId)
+    if (existing?.type === packet.type) {
+      const sameIdentity = existing.uuid === packet.uuid
+      const player = this.players.get(packet.uuid)
+      existing.position = { x: packet.x, y: packet.y, z: packet.z }
+      existing.yaw = packet.yaw
+      existing.pitch = packet.pitch
+      existing.velocity = { ...packet.velocity }
+      existing.uuid = packet.uuid
+      if (player) {
+        existing.player = player
+        existing.name = player.name ?? existing.name
+      } else if (!sameIdentity) {
+        existing.player = undefined
+        existing.name = undefined
+      }
+      if (packet.headPitch !== undefined) this.tracking.rotateHead({ entityId: existing.id, headYaw: packet.headPitch })
+      return existing
+    }
     const values = [
       packet.entityId,
       packet.type,
@@ -375,8 +394,8 @@ export class EntityViewStore {
     }
   }
 
-  clearEntities(): void {
-    this.entities.clear()
+  clearEntities(except?: EntityId): void {
+    for (const id of this.entities.keys()) if (id !== except) this.entities.delete(id)
     this.state.clear()
     this.tracking.reset()
   }
