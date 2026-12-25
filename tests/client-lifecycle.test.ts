@@ -34,6 +34,51 @@ test("quitting while authentication is pending cancels the connection attempt", 
   }
 })
 
+test("connect aborts before authentication and does not poison the next attempt", async () => {
+  const client = new Client({ host: "localhost", auth: { getProfile: async () => profile } })
+  const controller = new AbortController()
+  controller.abort()
+  await expect(client.connect(controller.signal)).rejects.toThrow()
+  const pending = client.connect()
+  client.quit("stop")
+  await expect(pending).rejects.toThrow("stop")
+})
+
+test("connect aborts pending authentication and cleans up its signal listener", async () => {
+  let finishAuth!: (value: typeof profile) => void
+  const client = new Client({ host: "localhost", auth: { getProfile: () => new Promise((resolve) => (finishAuth = resolve)) } })
+  const controller = new AbortController()
+  const connecting = client.connect(controller.signal)
+  controller.abort(new Error("cancelled"))
+  await expect(connecting).rejects.toThrow("cancelled")
+  finishAuth(profile)
+  await new Promise<void>((resolve) => setImmediate(resolve))
+  expect(client.socket).toBeUndefined()
+  const next = client.connect()
+  client.quit()
+  await expect(next).rejects.toThrow("quit")
+})
+
+test("connect abort destroys an in-flight socket", async () => {
+  const server = createServer()
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
+  const address = server.address()
+  if (!address || typeof address === "string") throw new Error("expected TCP address")
+  const client = new Client({ host: "127.0.0.1", port: address.port, auth: { getProfile: async () => profile } })
+  const controller = new AbortController()
+  try {
+    const connecting = client.connect(controller.signal)
+    await new Promise<void>((resolve) => server.once("connection", () => resolve()))
+    controller.abort(new Error("cancelled"))
+    await expect(connecting).rejects.toThrow("cancelled")
+    await new Promise<void>((resolve) => setImmediate(resolve))
+    expect(client.socket).toBeUndefined()
+  } finally {
+    client.quit()
+    await new Promise<void>((resolve) => server.close(() => resolve()))
+  }
+})
+
 test("plugins receive end before cleanup", () => {
   const calls: string[] = []
   const client = new Client({ host: "localhost" })

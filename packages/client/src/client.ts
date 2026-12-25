@@ -472,6 +472,7 @@ export class Client {
   private reconnecting = false
   private pendingTransfer: { host: string; port: number } | null = null
   private connectionGeneration = 0
+  private connectAbortCleanup?: () => void
 
   constructor(options: ClientOptions) {
     this.events.setErrorHandler((error, event) => this.handleListenerError(error, event))
@@ -606,9 +607,10 @@ export class Client {
     }
   }
 
-  connect(): Promise<AuthProfile> {
+  connect(signal?: AbortSignal): Promise<AuthProfile> {
     if (this.socket || this.connectPromise)
       return Promise.reject(new Error("client is already connecting or connected"))
+    if (signal?.aborted) return Promise.reject(signal.reason ?? new Error("connection aborted"))
 
     if (this.ended) {
       this.resetOnConnect = true
@@ -620,6 +622,22 @@ export class Client {
       this.connectReject = reject
     })
     this.connectPromise = promise
+    if (signal) {
+      const abort = () => {
+        if (generation !== this.connectionGeneration) return
+        const reason = signal.reason instanceof Error ? signal.reason : new Error("connection aborted")
+        this.connectionGeneration++
+        this.fail(reason)
+        if (this.socket) this.socket.destroy()
+        else this.cleanup({ reason: reason.message })
+      }
+      signal.addEventListener("abort", abort, { once: true })
+      this.connectAbortCleanup = () => signal.removeEventListener("abort", abort)
+    }
+    promise.finally(() => {
+      this.connectAbortCleanup?.()
+      this.connectAbortCleanup = undefined
+    }).catch(() => {})
     this.startConnectTimer(this.options.host, this.options.port)
 
     const begin = async () => {
@@ -1118,6 +1136,8 @@ export class Client {
   }
 
   fail(error: Error): void {
+    this.connectAbortCleanup?.()
+    this.connectAbortCleanup = undefined
     this.connectPromise = undefined
     for (const pending of this.pendingTagQueries.values()) {
       clearTimeout(pending.timer)
