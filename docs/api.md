@@ -17,8 +17,7 @@ const bot = createBot({
   username: "MyBot", // offline name; ignored when auth is given
   auth: "MyBot", // string = offline username, or an AuthProvider
   plugins: [], // Plugin<Bot>[] loaded at construction
-  physics: true, // default true; false disables physics simulation (tick loop still runs)
-  autoPhysics: true, // default true; start the 20 Hz tick loop on spawn
+  physics: "automatic", // "manual" requires bot.startPhysics(); "disabled" never simulates locally
   connectTimeout: 30000, // ms, includes auth; unset = no timeout
   locale: "en_US",
   viewDistance: 8,
@@ -179,7 +178,7 @@ Command suggestion packets remain available through typed packet listeners (`onP
 
 ## Movement and physics
 
-The bot ticks at 20 Hz by default (`physics: false` disables simulation but keeps tick-end packets; `autoPhysics: false` stops the loop until `bot.startPhysics()`).
+The bot ticks at 20 Hz by default. `physics: "manual"` does not start the loop on spawn, but `bot.startPhysics()` explicitly starts ticks. `physics: "disabled"` never advances local player or vehicle physics, including if `startPhysics()` is called; tick-end packets are still sent while connected as required by the protocol.
 
 - `bot.movement.setControls({ forward: true, sprint: true })` — update any of `forward`, `backward`, `left`, `right`, `jump`, `sprint`, and `sneak` in one player-input packet.
 - `bot.movement.clearControls()` — release all controls.

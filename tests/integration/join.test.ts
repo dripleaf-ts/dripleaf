@@ -15,7 +15,7 @@ describe.skipIf(!enabled)("real server", () => {
         port,
         username: "DripleafSmoke",
         connectTimeout: 10_000,
-        physics: false,
+        physics: "disabled",
       })
       const spawns: number[] = []
       const packetErrors: string[] = []
