@@ -1,4 +1,4 @@
-import type { Bot, ClientEvents } from "dripleaf"
+import { type Bot, type ClientEvents } from "dripleaf"
 
 // test-local replacement for the removed Bot.waitFor helper
 export function waitForEvent<K extends keyof ClientEvents>(

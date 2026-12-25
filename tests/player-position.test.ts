@@ -1,5 +1,8 @@
 import { expect, test } from "bun:test"
-import { createBot, PlayClientboundPlayerPositionPacket, PositionUpdate, Writer } from "dripleaf"
+import { createBot } from "dripleaf"
+import { PlayClientboundPlayerPositionPacket } from "dripleaf/packets"
+import { Writer } from "dripleaf/codec"
+import { PositionUpdate } from "dripleaf/protocol"
 
 test("resolves relative position and velocity before confirming and notifying the bot", () => {
   const bot = createBot({ host: "localhost", physics: false })

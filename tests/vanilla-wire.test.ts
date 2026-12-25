@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
+import { PlayClientboundLightUpdatePacket } from "dripleaf/packets"
 import {
-  PlayClientboundLightUpdatePacket,
   PlayClientboundLevelChunkWithLightPacket,
   PlayClientboundSetChunkCacheCenterPacket,
   PlayClientboundDebugChunkValuePacket,
@@ -12,8 +12,8 @@ import {
   ConfigurationServerboundCustomClickActionPacket,
   PlayClientboundSystemChatPacket,
   PlayServerboundContainerClickPacket,
-  type ItemStack,
-} from "dripleaf"
+} from "dripleaf/packets"
+import { type ItemStack } from "dripleaf/protocol"
 
 const systemChat = Buffer.from(
   "0a090004776974680a00000002080005636f6c6f72000461717561080004746578740004416c657800080000000c68656c6c6f20eda0bcedbcb10009000565787472610a0000000108000474657874000121010004626f6c64000100066974616c69630100010004626f6c64010800097472616e736c617465000e636861742e747970652e746578740000",

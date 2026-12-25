@@ -5,17 +5,15 @@ import type { AddressInfo } from "node:net"
 import {
   FrameDecoder,
   FrameEncoder,
-  Reader,
-  Writer,
   decodePacket,
   packetClassFor,
   type NbtValue,
   type PacketClass,
-  type SendablePacket,
   type State,
 } from "@dripleaf/protocol"
+import { pingServer } from "dripleaf"
+import { ConfigurationClientboundCookieRequestPacket } from "dripleaf/packets"
 import {
-  ConfigurationClientboundCookieRequestPacket,
   ConfigurationClientboundStoreCookiePacket,
   ConfigurationClientboundTransferPacket,
   ConfigurationServerboundAcceptCodeOfConductPacket,
@@ -29,8 +27,9 @@ import {
   PlayServerboundCookieResponsePacket,
   PlayServerboundResourcePackPacket,
   StatusClientboundServerInfoPacket,
-  pingServer,
-} from "dripleaf"
+} from "dripleaf/packets"
+import { Reader, Writer } from "dripleaf/codec"
+import { type SendablePacket } from "dripleaf/protocol"
 import { ProtocolFlows, ResourcePackStatus, type ProtocolHost } from "../packages/client/src/flows"
 import { DialogState, parseDialog } from "../packages/client/src/dialogs"
 import { Client } from "../packages/client/src/client"

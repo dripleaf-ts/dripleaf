@@ -35,7 +35,7 @@ import {
   type ContainerInventory,
 } from "../packages/bot/src/containers"
 import { MerchantState, offerCosts } from "../packages/bot/src/trading"
-import { PlayServerboundContainerClickPacket } from "dripleaf"
+import { PlayServerboundContainerClickPacket } from "dripleaf/packets"
 
 interface Sent {
   name: string

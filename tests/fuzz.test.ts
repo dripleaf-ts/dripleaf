@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test"
-import { PACKET_CLASSES, Reader } from "dripleaf"
+import { PACKET_CLASSES } from "dripleaf/packets"
+import { Reader } from "dripleaf/codec"
 
 const random = (seed: number) => () => {
   seed = (seed * 1664525 + 1013904223) >>> 0

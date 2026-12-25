@@ -49,7 +49,8 @@ The registry isn't hand-maintained any more. Each state has a barrel, each direc
 For bots and plugins, the umbrella package is the one to use:
 
 ```ts
-import { createBot, PlayClientboundKeepAlivePacket } from "dripleaf"
+import { createBot } from "dripleaf"
+import { PlayClientboundKeepAlivePacket } from "dripleaf/packets"
 ```
 
 Protocol and tooling code can take a narrower path:

@@ -8,4 +8,4 @@ import { PlayServerboundChatPacket } from "@dripleaf/protocol/packets"
 
 Each packet is a class with static `id`/`state`/`direction`/`name` and its own `read`/`write`. Decode with `Class.fromBuffer(bytes)`, encode with `packet.toBuffer()`.
 
-You usually don't import this directly. The bot package re-exports it.
+Use `dripleaf/packets` for packet classes from bot applications, or `@dripleaf/protocol` when building protocol-level tooling.

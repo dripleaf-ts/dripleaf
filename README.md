@@ -1,11 +1,30 @@
 # Dripleaf
 
-A TypeScript Minecraft bot + protocol library. Inspired by [azalea](https://github.com/azalea-rs/azalea), but shaped like a small, typed, plugin-first bot framework.
+A typed, plugin-first Minecraft bot for Java Edition 26.3.
 
-Supports only 26.3.
+```ts
+import { createBot, OfflineAuth, type Bot } from "dripleaf"
 
-This repo is fully AI-slop, this was a personal project however life got the better of me and I still wanted to see a finished project so I had a swarm of agents take over the project and this is what came out of it. I decided to release this after I made a test bot and it wasn't actually that bad however if you asked me what file does what, I wouldn't have an answer for you.
+const hello = (bot: Bot) => {
+  const onSpawn = () => bot.chat("hello from dripleaf")
+  bot.on("spawn", onSpawn)
+  return () => bot.off("spawn", onSpawn)
+}
 
-This is also fully experimental and when I have some freetime, a lot of the APIs will change with no back-parity so I don't recommend using it as of now and more just develop it until it looks good before trying to use it.
+const bot = createBot({ host: "localhost", auth: new OfflineAuth("DripleafBot") })
+bot.use(hello)
+await bot.connect()
+```
 
-To set your expectations, I want to make it fully clear that I have no care in the world for this project until it looks good so there is no saying that this project will get updates or someone will merge your PRs at all however they are welcome and I will try my best to get to them but life is life.
+The plugin above is an ordinary typed function; plugins can return cleanup functions. See [plugin mechanics](docs/plugins.md) and the full [Bot API reference](docs/api.md).
+
+## API guides
+
+- [Bot API](docs/api.md) — connection, events, world, entities, inventory, and registries
+- [Plugins](docs/plugins.md) — lifecycle and plain-function plugins
+- [Architecture](docs/architecture.md) — package boundaries and protocol flow
+- [Protocol packets](packages/protocol/README.md) and [client API](packages/client/README.md) — lower-level interfaces
+
+The bot package root is for everyday bot, auth, registry, and domain APIs. Raw packet classes are available from `dripleaf/packets`; codecs and protocol details are available from `dripleaf/codec` and `dripleaf/protocol`. The standalone `@dripleaf/client` and `@dripleaf/protocol` package entrypoints remain available.
+
+Pathfinding and resource-pack downloads are not built into core; use a plugin or handle downloads in your application.

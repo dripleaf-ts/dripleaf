@@ -1,11 +1,8 @@
 import { describe, expect, test } from "bun:test"
-import {
-  Client,
-  OfflineAuth,
-  PlayClientboundKeepAlivePacket,
-  PlayClientboundSetSimulationDistancePacket,
-  Writer,
-} from "dripleaf"
+import { OfflineAuth } from "dripleaf"
+import { Client } from "@dripleaf/client"
+import { PlayClientboundKeepAlivePacket, PlayClientboundSetSimulationDistancePacket } from "dripleaf/packets"
+import { Writer } from "dripleaf/codec"
 
 function deliver(client: Client, frame: Uint8Array): void {
   client.receive(frame)

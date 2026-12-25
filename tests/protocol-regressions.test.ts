@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
+import { DataComponentPatch } from "dripleaf/protocol"
 import {
-  DataComponentPatch,
   PlayClientboundMerchantOffersPacket,
   PlayClientboundContainerSetDataPacket,
   PlayClientboundContainerSetSlotPacket,
@@ -10,8 +10,8 @@ import {
   PlayServerboundSetCreativeModeSlotPacket,
   PlayServerboundSetCarriedItemPacket,
   PlayServerboundContainerClickPacket,
-  Reader,
-} from "dripleaf"
+} from "dripleaf/packets"
+import { Reader } from "dripleaf/codec"
 
 describe("protocol regressions", () => {
   test("container packet signed shorts preserve negative values", () => {

@@ -2,24 +2,24 @@ import { describe, expect, test } from "bun:test"
 import { REGISTRY, RegistryData } from "../packages/protocol/src/registries"
 import {
   Reader,
-  Writer,
   chatToPlain,
   type ChatComponent,
   type ChatTypeHolder,
   type NbtValue,
   type PlayerChat,
-  type SendablePacket,
 } from "../packages/protocol/src"
 import { Client as ClientClass } from "../packages/client/src/client"
 import { formatPlayerChat } from "../packages/client/src/chat-format"
+import { PlayClientboundBossEventPacket } from "dripleaf/packets"
 import {
-  PlayClientboundBossEventPacket,
   PlayClientboundPlayerChatPacket,
   PlayClientboundPlayerInfoUpdatePacket,
   PlayClientboundPlayerCombatKillPacket,
   PlayClientboundSetHealthPacket,
   PlayClientboundSystemChatPacket,
-} from "dripleaf"
+} from "dripleaf/packets"
+import { Writer } from "dripleaf/codec"
+import { type SendablePacket } from "dripleaf/protocol"
 
 const compound = (value: Record<string, NbtValue>): NbtValue => ({ type: "compound", value })
 const str = (value: string): NbtValue => ({ type: "string", value })

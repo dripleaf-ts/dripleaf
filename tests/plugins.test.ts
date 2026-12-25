@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test"
-import { Client, OfflineAuth, createBot, type Bot } from "dripleaf"
+import { OfflineAuth, createBot, type Bot } from "dripleaf"
+import { Client } from "@dripleaf/client"
 
 const offline = { host: "localhost", auth: new OfflineAuth("PluginBot") }
 
