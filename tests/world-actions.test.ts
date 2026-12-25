@@ -18,7 +18,7 @@ import type { Chunk } from "../packages/bot/src/chunk"
 describe("typed world actions", () => {
   test("attached blocks query NBT through the configured client path", async () => {
     const world = new World()
-    const expected = { id: "chest" }
+    const expected = { type: "string", value: "chest" } as const
     let queried: unknown
     world.setConnection(
       () => {},

@@ -52,7 +52,7 @@ describe("EntityView basics", () => {
     expect(Hand.Offhand).toBe(1)
   })
   test("attached entities query NBT through the configured client path", async () => {
-    const expected = { id: "cow" }
+    const expected = { type: "string", value: "cow" } as const
     const store = new EntityViewStore({ queryTags: async () => expected })
     const entity = store.entities.get(spawn(store, { type: idOf("cow") }))!
     expect(await entity.queryNbt()).toBe(expected)
