@@ -13,7 +13,7 @@ test("resolves relative position and velocity before confirming and notifying th
   const update = new PlayClientboundPlayerPositionPacket(
     new PositionUpdate(4, 2, 70, -3, 0.5, 4, -1, 15, 70, 1 | 4 | 8 | 16 | 32 | 128),
   )
-  bot.receive(new Writer().writeVarInt(update.id).writeBytes(update.toBuffer()).finish())
+  bot.connection.receiveFrame(new Writer().writeVarInt(update.id).writeBytes(update.toBuffer()).finish())
 
   expect(bot.position).toEqual({ x: 12, y: 70, z: -7 })
   expect(bot.physics.position).toEqual(bot.position)
@@ -32,7 +32,7 @@ test("rotates previous velocity when the teleport requests it", () => {
   const update = new PlayClientboundPlayerPositionPacket(
     new PositionUpdate(5, 0, 0, 0, 0, 0, 0, 90, 0, 256 | 32 | 64 | 128),
   )
-  bot.receive(new Writer().writeVarInt(update.id).writeBytes(update.toBuffer()).finish())
+  bot.connection.receiveFrame(new Writer().writeVarInt(update.id).writeBytes(update.toBuffer()).finish())
 
   expect(bot.physics.velocity.x).toBeCloseTo(0)
   expect(bot.physics.velocity.z).toBeCloseTo(1)

@@ -163,7 +163,7 @@ test("Bot clears world caches and applies dimension settings on respawn", () => 
       worldState: new SpawnInfo(0, name, 0n, "survival", null, false, false, null, 0, 64),
       copyMetadata: 0,
     })
-    bot.receive(new Writer().writeVarInt(packet.id).writeBytes(packet.toBuffer()).finish())
+    bot.connection.receiveFrame(new Writer().writeVarInt(packet.id).writeBytes(packet.toBuffer()).finish())
   }
   const cacheBlockEntity = () => {
     bot.world.chunks.set("0,0", new Chunk(0, 0, [], bot.world.minY, bot.world.height))

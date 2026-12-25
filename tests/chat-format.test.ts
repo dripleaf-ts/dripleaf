@@ -47,7 +47,7 @@ function registryWithChatType(): RegistryData {
 function receivePacket(client: ClientClass, packet: SendablePacket): void {
   const writer = new Writer().writeVarInt(packet.id)
   packet.write(writer)
-  client.receive(writer.finish())
+  client.connection.receiveFrame(writer.finish())
 }
 
 describe("network chat encoding", () => {

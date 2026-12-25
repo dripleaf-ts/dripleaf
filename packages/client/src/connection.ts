@@ -1,6 +1,7 @@
 import { Writer, type SendablePacket, type State } from "@dripleaf/protocol"
 import type { Socket } from "node:net"
 import type { Client } from "./client"
+import { receiveFrame } from "./internal"
 
 export class Connection {
   constructor(private readonly client: Client) {}
@@ -32,5 +33,9 @@ export class Connection {
 
   close(reason = "quit"): void {
     this.client.quit(reason)
+  }
+
+  receiveFrame(frame: Uint8Array): void {
+    this.client[receiveFrame](frame)
   }
 }

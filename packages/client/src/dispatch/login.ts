@@ -5,6 +5,7 @@ import {
   LoginServerboundLoginPluginResponsePacket,
 } from "@dripleaf/protocol"
 import type { DispatchHandlers } from "./types"
+import { fail, handleEncryption } from "../internal"
 
 export const loginHandlers = {
   compress: (client, data) => {
@@ -14,7 +15,7 @@ export const loginHandlers = {
     client.events.emit("compression", { threshold })
   },
   encryption_begin: (client, data) => {
-    void client.handleEncryption(data)
+    void client[handleEncryption](data)
   },
   success: (client, success) => {
     client.profile = {
@@ -49,7 +50,7 @@ export const loginHandlers = {
   disconnect: (client, { reason }) => {
     const text = chatToPlain(reason)
     client.events.emit("kick", { reason, text })
-    client.fail(new Error(`disconnected: ${text}`))
+    client[fail](new Error(`disconnected: ${text}`))
     client.socket?.end()
   },
 } satisfies DispatchHandlers
