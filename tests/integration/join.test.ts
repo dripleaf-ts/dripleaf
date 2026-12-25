@@ -36,7 +36,7 @@ describe.skipIf(!enabled)("real server", () => {
         expect(bot.dimension.name).toBe("minecraft:overworld")
         expect(bot.world.minY).toBe(-64)
 
-        const stone = Items.byName("stone")?.id
+        const stone = Items.byName["stone"]?.id
         if (stone === undefined) throw new Error("stone item is missing")
         const given = new Promise<void>((resolve, reject) => {
           const stops: (() => void)[] = []

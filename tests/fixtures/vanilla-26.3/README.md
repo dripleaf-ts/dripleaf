@@ -4,6 +4,8 @@ The hex in [vanilla-wire.test.ts](../../vanilla-wire.test.ts) is the unframed pa
 
 Use Java 25 or later. From a scratch directory, download the same server JAR used for the repository's 26.3 smoke test, verify its SHA-1, and run the generator.
 
+The integration smoke test downloads this pinned server JAR and verifies SHA-1 `33680f5f2ac32864d6d7cf5e56a705fdb3e05f4c` before starting it; see `scripts/integration.sh`.
+
 ```bash
 curl -fsSLo server.jar https://piston-data.mojang.com/v1/objects/33680f5f2ac32864d6d7cf5e56a705fdb3e05f4c/server.jar
 printf '%s  %s\n' 33680f5f2ac32864d6d7cf5e56a705fdb3e05f4c server.jar | sha1sum -c

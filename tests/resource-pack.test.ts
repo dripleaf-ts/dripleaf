@@ -38,4 +38,31 @@ describe("resource pack requests", () => {
     ])
     expect(sent[0]).toBeInstanceOf(PlayServerboundResourcePackPacket)
   })
+
+  test("lets an explicit client handler defer and fail a pack", () => {
+    let reply!: (status: number) => void
+    const client = new Client({
+      host: "localhost",
+      resourcePackHandler: (_pack, respond) => {
+        reply = respond
+      },
+    })
+    client.state = "play"
+    const sent: SendablePacket[] = []
+    client.connection.send = (packet) => void sent.push(packet)
+    const packet = new PlayClientboundResourcePackPushPacket({
+      id: "00000000-0000-0000-0000-000000000001",
+      url: "https://example.com/pack.zip",
+      hash: "a".repeat(40),
+      required: false,
+      prompt: null,
+    })
+    const writer = new Writer()
+    writer.writeVarInt(PlayClientboundResourcePackPushPacket.id).writeBytes(packet.toBuffer())
+    client.receive(writer.finish())
+    expect(sent).toHaveLength(0)
+    reply(ResourcePackStatus.failedDownload)
+    expect(sent.map((entry) => entry.data)).toEqual([{ id: packet.data.id, action: ResourcePackStatus.failedDownload }])
+    client.quit()
+  })
 })

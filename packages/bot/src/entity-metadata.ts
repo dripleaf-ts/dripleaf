@@ -30,7 +30,9 @@ export class EntityMetadata {
 
   constructor(entityType: number | string, entries: readonly MetadataEntry[] = []) {
     this.entityType = entityType
-    this.layout = MetadataLayouts.layout(entityType)
+    this.layout =
+      (typeof entityType === "string" ? MetadataLayouts.byName[entityType] : MetadataLayouts.byId[entityType]) ??
+      MetadataLayouts.base
     this.fields = fieldsOf(this.layout)
     this.apply(entries)
   }

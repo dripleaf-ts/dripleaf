@@ -79,7 +79,7 @@ const item = (
 const emptyPatch = (): DataComponentPatch => ({ added: new Map(), removed: new Set() })
 
 const componentId = (name: string): number => {
-  const id = ComponentTypes.byName(name)?.id
+  const id = ComponentTypes.byName[name]?.id
   if (id === undefined) throw new Error(`no component ${name}`)
   return id
 }
@@ -591,8 +591,8 @@ describe("shift click quick move", () => {
   })
 
   test("a recipe book rejects items the station cannot smelt", () => {
-    const beef = Items.byName("beef")!.id
-    const ironOre = Items.byName("iron_ore")!.id
+    const beef = Items.byName["beef"]!.id
+    const ironOre = Items.byName["iron_ore"]!.id
     const book = { canSmelt: (_menuType: number, id: number) => id === beef }
     const host = new FakeHost()
     const window = windowOf(host, 4, 3 + 36)

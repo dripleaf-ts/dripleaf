@@ -20,7 +20,7 @@ export interface AttributeModifier {
 
 export interface AttributeValue {
   base: number
-  modifiers: Map<string, AttributeModifier>
+  modifiers: ReadonlyMap<string, AttributeModifier>
 }
 
 export interface MobEffect {
@@ -45,15 +45,25 @@ const decodeEffect = (p: EffectPacket): MobEffect => ({
 })
 
 export class EntityState {
-  readonly attributes = new Map<number, Map<number, AttributeValue>>()
-  readonly effects = new Map<number, Map<number, MobEffect>>()
-  readonly equipment = new Map<number, Map<number, ItemStack | null>>()
+  private readonly attributeState = new Map<number, Map<number, AttributeValue>>()
+  private readonly effectState = new Map<number, Map<number, MobEffect>>()
+  private readonly equipmentState = new Map<number, Map<number, ItemStack | null>>()
+
+  get attributes(): ReadonlyMap<number, ReadonlyMap<number, AttributeValue>> {
+    return this.attributeState
+  }
+  get effects(): ReadonlyMap<number, ReadonlyMap<number, MobEffect>> {
+    return this.effectState
+  }
+  get equipment(): ReadonlyMap<number, ReadonlyMap<number, ItemStack | null>> {
+    return this.equipmentState
+  }
 
   updateAttributes(p: AttributesPacket): void {
-    let attributes = this.attributes.get(p.entityId)
+    let attributes = this.attributeState.get(p.entityId)
     if (!attributes) {
       attributes = new Map()
-      this.attributes.set(p.entityId, attributes)
+      this.attributeState.set(p.entityId, attributes)
     }
     for (const snapshot of p.values) {
       attributes.set(snapshot.attribute, {
@@ -64,10 +74,10 @@ export class EntityState {
   }
 
   updateEffect(p: EffectPacket): void {
-    let effects = this.effects.get(p.entityId)
+    let effects = this.effectState.get(p.entityId)
     if (!effects) {
       effects = new Map()
-      this.effects.set(p.entityId, effects)
+      this.effectState.set(p.entityId, effects)
     }
     effects.set(p.effect, decodeEffect(p))
   }
@@ -77,32 +87,32 @@ export class EntityState {
   }
 
   removeEffect(p: RemoveEffectPacket): void {
-    this.effects.get(p.entityId)?.delete(p.effect)
+    this.effectState.get(p.entityId)?.delete(p.effect)
   }
 
   setEquipment(p: EquipmentPacket): void {
-    let slots = this.equipment.get(p.entityId)
+    let slots = this.equipmentState.get(p.entityId)
     if (!slots) {
       slots = new Map()
-      this.equipment.set(p.entityId, slots)
+      this.equipmentState.set(p.entityId, slots)
     }
     for (const entry of p.equipment) slots.set(entry.slot, entry.item)
   }
 
   clear(): void {
-    this.attributes.clear()
-    this.effects.clear()
-    this.equipment.clear()
+    this.attributeState.clear()
+    this.effectState.clear()
+    this.equipmentState.clear()
   }
 
   removeEntity(entityId: number): void {
-    this.attributes.delete(entityId)
-    this.effects.delete(entityId)
-    this.equipment.delete(entityId)
+    this.attributeState.delete(entityId)
+    this.effectState.delete(entityId)
+    this.equipmentState.delete(entityId)
   }
 
   attribute(entityId: number, attributeId: number): AttributeValue | undefined {
-    return this.attributes.get(entityId)?.get(attributeId)
+    return this.attributeState.get(entityId)?.get(attributeId)
   }
 
   effectiveAttribute(entityId: number, attributeId: number): number | undefined {
@@ -117,14 +127,14 @@ export class EntityState {
   }
 
   effect(entityId: number, effectId: number): MobEffect | undefined {
-    return this.effects.get(entityId)?.get(effectId)
+    return this.effectState.get(entityId)?.get(effectId)
   }
 
   activeEffects(entityId: number): MobEffect[] {
-    return [...(this.effects.get(entityId)?.values() ?? [])]
+    return [...(this.effectState.get(entityId)?.values() ?? [])]
   }
 
-  equipmentOf(entityId: number): Map<number, ItemStack | null> | undefined {
-    return this.equipment.get(entityId)
+  equipmentOf(entityId: number): ReadonlyMap<number, ItemStack | null> | undefined {
+    return this.equipmentState.get(entityId)
   }
 }

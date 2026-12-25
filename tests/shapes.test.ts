@@ -16,42 +16,42 @@ const SNOW_LAYER_8 = 8596
 
 describe("block collision shapes", () => {
   test("air has no boxes", () => {
-    expect(BlockStates.byId(AIR).collisionBoxes).toHaveLength(0)
+    expect(BlockStates.byId[AIR]?.collisionBoxes).toHaveLength(0)
   })
 
   test("stone is a full cube", () => {
-    expect(BlockStates.byId(STONE).collisionBoxes).toEqual([{ minX: 0, minY: 0, minZ: 0, maxX: 1, maxY: 1, maxZ: 1 }])
+    expect(BlockStates.byId[STONE]?.collisionBoxes).toEqual([{ minX: 0, minY: 0, minZ: 0, maxX: 1, maxY: 1, maxZ: 1 }])
   })
 
   test("slab variants", () => {
-    expect(BlockStates.byId(OAK_SLAB_BOTTOM).collisionBoxes).toEqual([
+    expect(BlockStates.byId[OAK_SLAB_BOTTOM]?.collisionBoxes).toEqual([
       { minX: 0, minY: 0, minZ: 0, maxX: 1, maxY: 0.5, maxZ: 1 },
     ])
-    expect(BlockStates.byId(OAK_SLAB_TOP).collisionBoxes).toEqual([
+    expect(BlockStates.byId[OAK_SLAB_TOP]?.collisionBoxes).toEqual([
       { minX: 0, minY: 0.5, minZ: 0, maxX: 1, maxY: 1, maxZ: 1 },
     ])
-    expect(BlockStates.byId(OAK_SLAB_DOUBLE).collisionBoxes).toEqual([
+    expect(BlockStates.byId[OAK_SLAB_DOUBLE]?.collisionBoxes).toEqual([
       { minX: 0, minY: 0, minZ: 0, maxX: 1, maxY: 1, maxZ: 1 },
     ])
   })
 
   test("stairs are two boxes", () => {
-    const boxes = BlockStates.byId(OAK_STAIRS).collisionBoxes
+    const boxes = BlockStates.byId[OAK_STAIRS]?.collisionBoxes
     expect(boxes).toHaveLength(2)
     expect(boxes).toContainEqual({ minX: 0, minY: 0, minZ: 0, maxX: 1, maxY: 0.5, maxZ: 1 })
     expect(boxes).toContainEqual({ minX: 0, minY: 0.5, minZ: 0, maxX: 1, maxY: 1, maxZ: 0.5 })
   })
 
   test("fence is thin and taller than a block", () => {
-    const boxes = BlockStates.byId(OAK_FENCE).collisionBoxes
+    const boxes = BlockStates.byId[OAK_FENCE]!.collisionBoxes
     expect(boxes.length).toBeGreaterThan(1)
     for (const box of boxes) expect(box.maxY).toBe(1.5)
   })
 
   test("carpet and snow layers use partial heights", () => {
-    expect(BlockStates.byId(WHITE_CARPET).collisionBoxes[0].maxY).toBe(0.0625)
-    expect(BlockStates.byId(SNOW_LAYER_1).collisionBoxes).toHaveLength(0)
-    expect(BlockStates.byId(SNOW_LAYER_8).collisionBoxes[0].maxY).toBe(0.875)
+    expect(BlockStates.byId[WHITE_CARPET]?.collisionBoxes[0].maxY).toBe(0.0625)
+    expect(BlockStates.byId[SNOW_LAYER_1]?.collisionBoxes).toHaveLength(0)
+    expect(BlockStates.byId[SNOW_LAYER_8]?.collisionBoxes[0].maxY).toBe(0.875)
   })
 })
 

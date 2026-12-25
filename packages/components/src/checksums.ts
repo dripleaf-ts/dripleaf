@@ -288,7 +288,7 @@ function tooltipDisplayChecksum(value: unknown): number | undefined {
         "hidden_components",
         listChecksum(
           hidden.map((id) => {
-            const name = ComponentTypes.byId(id)?.name ?? String(id)
+            const name = ComponentTypes.byId[id]?.name ?? String(id)
             return stringChecksum(name.includes(":") ? name : `minecraft:${name}`)
           }),
         ),
@@ -349,7 +349,7 @@ function bannerPatternsChecksum(value: unknown): number | undefined {
 }
 
 export function componentChecksum(kind: number, value: unknown): number | undefined {
-  const name = ComponentTypes.byId(kind)?.name
+  const name = ComponentTypes.byId[kind]?.name
   if (!name) return undefined
 
   if (INT_COMPONENTS.has(name)) return intChecksum(value as number)

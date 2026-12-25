@@ -13,7 +13,7 @@ import {
 import { EntityTypes } from "@dripleaf/registry"
 import { EntityViewStore, type SpawnPayload } from "../packages/bot/src/entity-view"
 
-const idOf = (name: string) => EntityTypes.byName(name)?.id ?? -1
+const idOf = (name: string) => EntityTypes.byName[name]?.id ?? -1
 const entry = (index: number, value: unknown): MetadataEntry => ({ index, type: 0, value })
 const item = (id: number) => ({
   id,
@@ -299,7 +299,7 @@ test("Bot applies decoded relative movement exactly once in block units", () => 
     bot.receive(new Writer().writeVarInt(packet.id).writeBytes(packet.toBuffer()).finish())
   }
 
-  const entity = bot.entity(1)
+  const entity = bot.entities.get(1)
   expect(entity).toBeInstanceOf(Entity)
   expect(entity?.position).toEqual({ x: 3, y: 63.75, z: 0.5 })
   expect(entity?.yaw).toBe(135)

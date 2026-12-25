@@ -14,7 +14,7 @@ const LAVA = 105
 
 function fakeWorld(blocks: Record<string, string>): World {
   return {
-    getBlock(x: number, y: number, z: number) {
+    blockAt(x: number, y: number, z: number) {
       const name = blocks[`${x},${y},${z}`]
       if (!name) return null
       return { x, y, z, stateId: name === "stone" ? STONE : AIR, name, solid: name === "stone" }

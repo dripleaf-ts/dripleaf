@@ -102,7 +102,7 @@ describe("RegistryData dimension types", () => {
       value: { min_inclusive: 0, max_inclusive: 7 },
     })
 
-    expect(data.identifier(REGISTRY.dimensionType, 1)).toBe("minecraft:the_nether")
+    expect(data.byId(REGISTRY.dimensionType, 1)?.key).toBe("minecraft:the_nether")
     expect(data.dimensionType("minecraft:the_nether")?.minY).toBe(0)
     expect(data.dimensionType("the_nether")?.fixedTime).toBe(18000)
     expect(data.dimensionType(2)).toBeUndefined()
@@ -192,6 +192,52 @@ describe("RegistryData tags", () => {
     expect(data.tag(REGISTRY.dimensionType, "minecraft:is_overworld")).toBeUndefined()
     expect(data.tag(REGISTRY.dimensionType, "minecraft:infiniburn")?.elements).toEqual([1])
   })
+
+  test("keeps applied and returned entries isolated from registry state", () => {
+    const data = new RegistryData()
+    const bytes = Buffer.from([1])
+    const nested = compound({ name: str("before"), bytes: { type: "byteArray", value: bytes } }) as Extract<
+      NbtValue,
+      { type: "compound" }
+    >
+    const value = compound({ nested })
+    const entries = [{ key: "minecraft:sample", value }]
+    data.apply({ id: "minecraft:test", entries })
+
+    nested.value.name = str("changed input")
+    bytes[0] = 2
+    const returned = data.entries("test")!
+    const returnedNested = (returned[0]!.value as Extract<NbtValue, { type: "compound" }>).value.nested as Extract<
+      NbtValue,
+      { type: "compound" }
+    >
+    returnedNested.value.name = str("changed output")
+    if (returnedNested.value.bytes.type === "byteArray") returnedNested.value.bytes.value[0] = 3
+    const storedNested = (data.byId("test", 0)!.value as Extract<NbtValue, { type: "compound" }>).value
+      .nested as Extract<NbtValue, { type: "compound" }>
+    expect(storedNested.value.name).toEqual(str("before"))
+    expect(storedNested.value.bytes).toEqual({ type: "byteArray", value: Uint8Array.of(1) })
+  })
+
+  test("reapplying registry entries invalidates parsed caches", () => {
+    const data = new RegistryData()
+    data.apply({ id: REGISTRY.dimensionType, entries: [{ key: "minecraft:overworld", value: overworld }] })
+    const dimension = data.dimensionType(0)!
+    dimension.height = 1
+    if (dimension.raw?.type === "compound") dimension.raw.value.height = int(1)
+    expect(data.dimensionType(0)?.height).toBe(384)
+    expect(data.dimensionType(0)?.raw).toEqual(overworld)
+    data.apply({
+      id: REGISTRY.dimensionType,
+      entries: [
+        {
+          key: "minecraft:overworld",
+          value: compound({ ...(overworld as Extract<NbtValue, { type: "compound" }>).value, height: int(256) }),
+        },
+      ],
+    })
+    expect(data.dimensionType(0)?.height).toBe(256)
+  })
 })
 
 describe("RegistryData other registries", () => {
@@ -247,10 +293,9 @@ describe("Client registry integration", () => {
       tags: [{ id: REGISTRY.dimensionType, tags: [{ name: "minecraft:is_overworld", elements: [0] }] }],
     })
 
-    expect(client.registries.get(REGISTRY.dimensionType)?.length).toBe(1)
-    expect(client.rawRegistries).toBe(client.registries)
+    expect(client.registryData.entries(REGISTRY.dimensionType)?.length).toBe(1)
     expect(client.registryData.dimensionType(0)?.height).toBe(384)
-    expect(client.tags.get(REGISTRY.dimensionType)?.get("minecraft:is_overworld")?.elements).toEqual([0])
+    expect(client.registryData.tags.get(REGISTRY.dimensionType)?.get("minecraft:is_overworld")?.elements).toEqual([0])
     expect(client.dimension).toEqual({ name: "minecraft:overworld", minY: -64, height: 384 })
   })
 })

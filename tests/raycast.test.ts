@@ -30,20 +30,20 @@ function testWorld(blocks: [number, number, number, number][] = []): World {
 
 describe("outline shapes", () => {
   test("stone is a full cube, air is empty", () => {
-    expect(BlockStates.byId(STONE).outlineBoxes).toEqual([{ minX: 0, minY: 0, minZ: 0, maxX: 1, maxY: 1, maxZ: 1 }])
-    expect(BlockStates.byId(AIR).outlineBoxes).toHaveLength(0)
+    expect(BlockStates.byId[STONE]?.outlineBoxes).toEqual([{ minX: 0, minY: 0, minZ: 0, maxX: 1, maxY: 1, maxZ: 1 }])
+    expect(BlockStates.byId[AIR]?.outlineBoxes).toHaveLength(0)
   })
 
   test("grass has an outline but no collision", () => {
-    expect(BlockStates.byId(SHORT_GRASS).collisionBoxes).toHaveLength(0)
-    expect(BlockStates.byId(SHORT_GRASS).outlineBoxes.length).toBeGreaterThan(0)
+    expect(BlockStates.byId[SHORT_GRASS]?.collisionBoxes).toHaveLength(0)
+    expect(BlockStates.byId[SHORT_GRASS]?.outlineBoxes.length).toBeGreaterThan(0)
   })
 
   test("slab outline only covers the slab half", () => {
-    expect(BlockStates.byId(OAK_SLAB_BOTTOM).outlineBoxes).toEqual([
+    expect(BlockStates.byId[OAK_SLAB_BOTTOM]?.outlineBoxes).toEqual([
       { minX: 0, minY: 0, minZ: 0, maxX: 1, maxY: 0.5, maxZ: 1 },
     ])
-    expect(BlockStates.byId(OAK_SLAB_TOP).outlineBoxes).toEqual([
+    expect(BlockStates.byId[OAK_SLAB_TOP]?.outlineBoxes).toEqual([
       { minX: 0, minY: 0.5, minZ: 0, maxX: 1, maxY: 1, maxZ: 1 },
     ])
   })

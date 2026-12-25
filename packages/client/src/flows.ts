@@ -20,6 +20,7 @@ export interface ProtocolHost {
   onTransfer?: (host: string, port: number) => void
 
   onResourcePack?: (pack: ResourcePackInfo) => void
+  handleResourcePack?: (pack: ResourcePackInfo, respond: (status: number) => void) => void
   onDialog?: (dialog: Dialog | null) => void
 }
 
@@ -97,9 +98,13 @@ export class ProtocolFlows {
         this.resourcePacks.set(pack.id, pack)
 
         this.host.onResourcePack?.(pack)
-        this.respondResourcePack(pack.id, ResourcePackStatus.accepted)
-        this.respondResourcePack(pack.id, ResourcePackStatus.downloaded)
-        this.respondResourcePack(pack.id, ResourcePackStatus.successfullyLoaded)
+        if (this.host.handleResourcePack)
+          this.host.handleResourcePack(pack, (status) => this.respondResourcePack(pack.id, status))
+        else {
+          this.respondResourcePack(pack.id, ResourcePackStatus.accepted)
+          this.respondResourcePack(pack.id, ResourcePackStatus.downloaded)
+          this.respondResourcePack(pack.id, ResourcePackStatus.successfullyLoaded)
+        }
         return true
       }
       case "resource_pack_pop": {

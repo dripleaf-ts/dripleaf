@@ -18,7 +18,7 @@ function registryKey(name: string): string {
 const names = (...items: string[]): Set<number> => {
   const ids = new Set<number>()
   for (const name of items) {
-    const id = Items.byName(name)?.id
+    const id = Items.byName[name]?.id
     if (id !== undefined) ids.add(id)
   }
   return ids
@@ -209,7 +209,7 @@ export class ItemTags {
 
   private nonFlammableWood(item: number): boolean {
     if (this.has("non_flammable_wood", item)) return true
-    const name = Items.byId(item)?.name
+    const name = Items.byId[item]?.name
     return name !== undefined && /^(?:crimson|warped)_/.test(name)
   }
 
@@ -218,7 +218,7 @@ export class ItemTags {
     if (this.nonFlammableWood(item)) return false
     if (this.any(FUEL_TAGS, item)) return true
     if (FALLBACK_FUEL.has(item)) return true
-    const name = Items.byId(item)?.name
+    const name = Items.byId[item]?.name
     if (name === undefined) return false
     if (name.endsWith("_sapling") || name === "mangrove_propagule") return true
     if (
@@ -238,12 +238,12 @@ export class ItemTags {
     if (this.has("smelts_to_glass", item) || this.has("ores", item)) return true
     if (FALLBACK_SMELTABLE.has(item)) return true
     if (this.isLog(item) && !this.nonFlammableWood(item)) return true
-    const name = Items.byId(item)?.name
+    const name = Items.byId[item]?.name
     return name !== undefined && SMELTABLE_SUFFIXES.some((suffix) => name.endsWith(suffix))
   }
 
   canSmeltAt(station: FurnaceStation, item: number): boolean {
-    const name = Items.byId(item)?.name
+    const name = Items.byId[item]?.name
     switch (station) {
       case "furnace":
         return this.isSmeltable(item)
@@ -261,24 +261,24 @@ export class ItemTags {
 
   isLog(item: number): boolean {
     if (this.has("logs", item) || this.has("logs_that_burn", item)) return true
-    const name = Items.byId(item)?.name
+    const name = Items.byId[item]?.name
     return name !== undefined && FALLBACK_LOGS.test(name)
   }
 
   isPlanks(item: number): boolean {
     if (this.has("planks", item)) return true
-    const name = Items.byId(item)?.name
+    const name = Items.byId[item]?.name
     return name !== undefined && FALLBACK_PLANKS.test(name)
   }
 
   isPotion(item: number): boolean {
     if (this.has("brewing_potion_inputs", item)) return true
-    const name = Items.byId(item)?.name
+    const name = Items.byId[item]?.name
     return name === "potion" || name === "splash_potion" || name === "lingering_potion" || name === "glass_bottle"
   }
 
   isBrewingFuel(item: number): boolean {
-    return Items.byId(item)?.name === "blaze_powder"
+    return Items.byId[item]?.name === "blaze_powder"
   }
 
   isBrewingIngredient(item: number): boolean {
@@ -295,7 +295,7 @@ export class ItemTags {
   }
 
   isSmithingTemplate(item: number): boolean {
-    const name = Items.byId(item)?.name
+    const name = Items.byId[item]?.name
     return name !== undefined && name.endsWith("_smithing_template")
   }
 }

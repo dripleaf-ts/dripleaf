@@ -30,7 +30,7 @@ class FakeHost implements ContainerHost {
 }
 
 const id = (name: string): number => {
-  const found = Items.byName(name)?.id
+  const found = Items.byName[name]?.id
   if (found === undefined) throw new Error(`no item ${name}`)
   return found
 }

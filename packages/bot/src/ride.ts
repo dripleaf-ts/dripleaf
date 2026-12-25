@@ -1,4 +1,5 @@
-import { BlockStates, type Vec3 } from "@dripleaf/protocol"
+import { type Vec3 } from "@dripleaf/protocol"
+import { clipAxis } from "./collision"
 import { fluidAt, fluidSurfaceHeight, isFluidSource } from "./fluids"
 import type { World } from "./world"
 
@@ -161,70 +162,7 @@ function moveVehicleAxis(
 
   const half = width / 2
   const position = vehicle.position
-  const next = { ...position }
-  next[axis] += amount
-
-  const x0 = position.x - half
-  const x1 = position.x + half
-  const y0 = position.y
-  const y1 = position.y + height
-  const z0 = position.z - half
-  const z1 = position.z + half
-
-  const minX = axis === "x" ? Math.min(position.x, next.x) - half : x0
-  const maxX = axis === "x" ? Math.max(position.x, next.x) + half : x1
-  const minY = axis === "y" ? Math.min(position.y, next.y) : y0
-  const maxY = axis === "y" ? Math.max(position.y, next.y) + height : y1
-  const minZ = axis === "z" ? Math.min(position.z, next.z) - half : z0
-  const maxZ = axis === "z" ? Math.max(position.z, next.z) + half : z1
-
-  const size = axis === "y" ? height : half
-  let hit = false
-
-  for (let y = Math.floor(minY) - 1; y <= Math.floor(maxY) + 1; y++) {
-    for (let z = Math.floor(minZ) - 1; z <= Math.floor(maxZ) + 1; z++) {
-      for (let x = Math.floor(minX) - 1; x <= Math.floor(maxX) + 1; x++) {
-        const block = world.getBlock(x, y, z)
-        if (!block) continue
-        for (const box of BlockStates.byId(block.stateId).collisionBoxes) {
-          const bx0 = x + box.minX
-          const bx1 = x + box.maxX
-          const by0 = y + box.minY
-          const by1 = y + box.maxY
-          const bz0 = z + box.minZ
-          const bz1 = z + box.maxZ
-
-          if (axis === "x") {
-            if (by1 <= y0 + EPSILON || by0 >= y1 - EPSILON) continue
-            if (bz1 <= z0 + EPSILON || bz0 >= z1 - EPSILON) continue
-          } else if (axis === "y") {
-            if (bx1 <= x0 + EPSILON || bx0 >= x1 - EPSILON) continue
-            if (bz1 <= z0 + EPSILON || bz0 >= z1 - EPSILON) continue
-          } else {
-            if (bx1 <= x0 + EPSILON || bx0 >= x1 - EPSILON) continue
-            if (by1 <= y0 + EPSILON || by0 >= y1 - EPSILON) continue
-          }
-
-          if (amount > 0) {
-            const face = axis === "x" ? bx0 : axis === "y" ? by0 : bz0
-            const behind = axis === "x" ? bx1 <= x0 + EPSILON : axis === "y" ? by1 <= y0 + EPSILON : bz1 <= z0 + EPSILON
-            if (behind) continue
-            const clamped = Math.min(next[axis], face - size)
-            if (clamped === next[axis]) continue
-            next[axis] = clamped
-          } else {
-            const face = axis === "x" ? bx1 : axis === "y" ? by1 : bz1
-            const behind = axis === "x" ? bx0 >= x1 - EPSILON : axis === "y" ? by0 >= y1 - EPSILON : bz0 >= z1 - EPSILON
-            if (behind) continue
-            const clamped = Math.max(next[axis], face + (axis === "y" ? 0 : half + EPSILON))
-            if (clamped === next[axis]) continue
-            next[axis] = clamped
-          }
-          hit = true
-        }
-      }
-    }
-  }
+  const { next, hit } = clipAxis(world, position, axis, amount, half, height, EPSILON)
 
   if (!hit) {
     vehicle.position = next
@@ -501,7 +439,7 @@ function groundFriction(boat: Boat, world: World, width: number): number {
 
   for (let z = minZ; z < maxZ; z++) {
     for (let x = minX; x < maxX; x++) {
-      const block = world.getBlock(x, y, z)
+      const block = world.blockAt(x, y, z)
       if (!block || !block.solid) continue
       const name = block.name.startsWith("minecraft:") ? block.name.slice(10) : block.name
       if (name === "lily_pad") continue
@@ -676,7 +614,7 @@ const CURVE_CANDIDATES: Record<string, readonly { x: number; z: number }[]> = {
   ],
 }
 
-function railInfo(block: { name: string; properties: Record<string, string> }): RailInfo | null {
+function railInfo(block: { name: string; properties: Readonly<Partial<Record<string, string>>> }): RailInfo | null {
   const kind = RAIL_KINDS[baseName(block.name)]
   if (!kind) return null
   const shape = block.properties.shape ?? "north_south"
@@ -715,7 +653,7 @@ export function railUnder(world: World, position: Vec3): { info: RailInfo; x: nu
   const by = Math.floor(position.y)
 
   for (const y of [by, by - 1, by + 1]) {
-    const block = world.getBlock(bx, y, bz)
+    const block = world.blockAt(bx, y, bz)
     if (!block) continue
     const info = railInfo(block)
     if (info) return { info, x: bx, y, z: bz }
@@ -830,14 +768,10 @@ function baseName(name: string): string {
 }
 
 export function applyBoatBubbleColumn(boat: Boat, world: World): boolean {
-  const block = world.getBlock(Math.floor(boat.position.x), Math.floor(boat.position.y), Math.floor(boat.position.z))
+  const block = world.blockAt(Math.floor(boat.position.x), Math.floor(boat.position.y), Math.floor(boat.position.z))
   if (!block || baseName(block.name) !== "bubble_column") return false
 
-  const above = world.getBlock(
-    Math.floor(boat.position.x),
-    Math.floor(boat.position.y) + 1,
-    Math.floor(boat.position.z),
-  )
+  const above = world.blockAt(Math.floor(boat.position.x), Math.floor(boat.position.y) + 1, Math.floor(boat.position.z))
   const covered = above !== null && !isAir(above.name)
   const down = block.properties.drag === "true"
 

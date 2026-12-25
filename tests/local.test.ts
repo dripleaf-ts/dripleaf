@@ -190,15 +190,15 @@ describe("LocalClient lifecycle and blocks", () => {
     const changes: { stateId: number; previous: number | null }[] = []
     client.events.on("blockChange", (event) => changes.push(event))
 
-    expect(client.getBlock(0, 0, 0)?.stateId).toBeUndefined()
+    expect(client.world.blockAt(0, 0, 0)?.stateId).toBeUndefined()
     client.setBlock(0, 0, 0, "stone")
-    expect(client.getBlock(0, 0, 0)?.stateId).toBe(STONE)
+    expect(client.world.blockAt(0, 0, 0)?.stateId).toBe(STONE)
     expect(changes).toHaveLength(1)
     expect(changes[0]!.stateId).toBe(STONE)
     expect(changes[0]!.previous).toBeNull()
 
     client.setBlock(0, 0, 0, "air")
-    expect(client.getBlock(0, 0, 0)?.stateId).toBe(0)
+    expect(client.world.blockAt(0, 0, 0)?.stateId).toBe(0)
     expect(changes[1]!.previous).toBe(STONE)
   })
 
@@ -207,6 +207,37 @@ describe("LocalClient lifecycle and blocks", () => {
     client.lookAt({ x: 0.5, y: 2.62, z: 5.5 })
     expect(client.yaw).toBeCloseTo(0, 5)
     expect(client.pitch).toBeCloseTo(0, 5)
+  })
+
+  test("world swaps clear fall tracking but preserve flight settings", () => {
+    const client = new LocalClient()
+    client.physics.fallDistance = 12
+    client.physics.fallFlying = true
+    client.physics.flying = true
+    client.physics.noclip = true
+    client.physics.airSupply = 123
+
+    client.attachWorld(new World())
+
+    expect(client.physics.fallDistance).toBe(0)
+    expect(client.physics.fallFlying).toBe(false)
+    expect(client.physics.flying).toBe(true)
+    expect(client.physics.noclip).toBe(true)
+    expect(client.physics.airSupply).toBe(123)
+  })
+
+  test("respawn clears fall tracking", () => {
+    const client = flatClient()
+    client.damage(client.health)
+    client.physics.fallDistance = 8
+    client.physics.fallDamage = 5
+    client.physics.fallFlying = true
+
+    client.respawn()
+
+    expect(client.physics.fallDistance).toBe(0)
+    expect(client.physics.fallDamage).toBe(0)
+    expect(client.physics.fallFlying).toBe(false)
   })
 })
 
@@ -220,7 +251,7 @@ describe("LocalClient chunks and block entities", () => {
       }),
     )
 
-    expect(client.getBlock(0, 0, 0)?.stateId).toBe(0)
+    expect(client.world.blockAt(0, 0, 0)?.stateId).toBe(0)
     expect(client.getBiome(3, 2, 9)).toBe(7)
     expect(client.getBiome(0, 16, 0)).toBeNull()
 
@@ -230,10 +261,10 @@ describe("LocalClient chunks and block entities", () => {
     expect(entity?.y).toBe(2)
 
     client.setBlock(0, 0, 0, STONE)
-    expect(client.getBlock(0, 0, 0)?.stateId).toBe(STONE)
+    expect(client.world.blockAt(0, 0, 0)?.stateId).toBe(STONE)
 
     client.unloadChunk(0, 0)
-    expect(client.getBlock(0, 0, 0)).toBeNull()
+    expect(client.world.blockAt(0, 0, 0)).toBeNull()
     expect(client.getBlockEntity(1, 2, 3)).toBeNull()
   })
 })
@@ -262,11 +293,11 @@ describe("LocalClient entities", () => {
     expect(spawned).toEqual([5])
 
     client.moveEntity(5, { x: 4, y: 1, z: 2 })
-    expect(client.entity(5)?.position.x).toBe(4)
+    expect(client.entities.get(5)?.position.x).toBe(4)
 
     expect(client.removeEntity(5)).toBe(true)
     expect(removed).toEqual([5])
-    expect(client.entity(5)).toBeUndefined()
+    expect(client.entities.get(5)).toBeUndefined()
   })
 })
 

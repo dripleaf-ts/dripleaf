@@ -31,6 +31,8 @@ const bot = createBot({
 
 With Microsoft auth, pass `auth: new MicrosoftAuth({ cacheFile, onDeviceCode })`.
 
+Pass `resourcePackHandler(pack, respond)` to send your own `ResourcePackStatus` replies. Your handler owns the status and timing. Dripleaf never downloads resource packs; without a handler, it automatically reports them as accepted, downloaded, and loaded. The `resourcePack` event fires in either case.
+
 ## Connection
 
 ### bot.connect() → Promise<AuthProfile>
@@ -103,7 +105,7 @@ Subscribe with `bot.on(event, listener)`, `bot.once(event, listener)`, or `bot.l
 | `customPayload`                                                                              | `{ identifier, data }`                                | Plugin-channel message from server                                               |
 | `openSignEditor`                                                                             | `{ position, slot }`                                  | Sign editor opened (slot 0 = front)                                              |
 | `dialog`                                                                                     | `Dialog \| null`                                      | Dialog shown/cleared (`bot.flows.dialogs`)                                       |
-| `resourcePack`                                                                               | `ResourcePackInfo`                                    | Pack pushed (auto-accepted; not downloaded)                                      |
+| `resourcePack`                                                                               | `ResourcePackInfo`                                    | Server offered a resource pack                                                   |
 | `commands`                                                                                   | command tree packet                                   | Server command tree (`bot.commandRegistry`)                                      |
 | `commandSuggestions`                                                                         | `{ id, suggestions }`                                 | Raw suggestion response                                                          |
 | `tags`                                                                                       | tags packet                                           | Tag sync applied                                                                 |
@@ -168,8 +170,8 @@ The `packet` event emits decoded packet _instances_ for known packets (raw info 
 - `bot.refreshChatSession()` — force-refresh the managed chat certificate.
 - `bot.enableChatSigning(session?)` — take manual control of chat signing with your own `ChatSession`.
 - `bot.sendChatSessionUpdate()` — re-send the current session to the server.
-- `bot.requestCommandSuggestions(text)` → `Promise<string[]>` — server-authoritative tab completion (15s timeout). `bot.suggestCommands(text)` uses the local command tree instead.
-- `bot.parseCommand(input)` / `bot.commandRegistry` — parse against the server's command tree.
+- `bot.requestCommandSuggestions(text)` → `Promise<string[]>` — server-authoritative tab completion (15s timeout). `bot.commandRegistry?.suggest(text)` uses the local command tree instead.
+- `bot.commandRegistry?.parse(input)` — parse against the server's command tree.
 
 ## Movement and physics
 
@@ -186,7 +188,7 @@ While riding, player walking is replaced by vehicle handling: boats simulate loc
 
 ## Blocks
 
-`bot.blockAt(x, y, z)` or `bot.blockAt({ x, y, z })` → `Block | null` (null when the chunk isn't loaded). `bot.blockAtCursor(distance?)` raycasts from view. Every block has:
+`bot.world.blockAt(x, y, z)` or `bot.world.blockAt({ x, y, z })` → `Block | null` (null when the chunk isn't loaded). `bot.raycast(distance?)` raycasts from the player's eye position. Every block has:
 
 - `position`, `stateId`, `name`, `solid`, `x`, `y`, `z`
 - `startDigging(face = 1)`, `finishDigging(face = 1)`, `abortDigging(face = 1)` — send one action each; you own dig timing and swings
@@ -194,22 +196,24 @@ While riding, player walking is replaced by vehicle handling: boats simulate loc
 - `place(options?)` — place the held item against this block (same options)
 - `open(options?)` — only on `OpenableBlock` (`ContainerBlock`, `ChestBlock`, `WorkstationBlock` subclasses returned for those blocks)
 
-`bot.world` additionally: `getBlock`, `getBiome`, `getSkyLight`, `getBlockLight`, `getLightLevel` (max of both; `null` when unloaded/out of range), `isLoadedAt`, `loadChunk`/`unloadChunk`, `getBlockEntity`/`setBlockEntity`, `applyLightUpdate`.
+`bot.world` additionally: `blockAt`, `getBiome`, `getSkyLight`, `getBlockLight`, `getLightLevel` (max of both; `null` when unloaded/out of range), `isLoadedAt`, `loadChunk`/`unloadChunk`, `getBlockEntity`/`setBlockEntity`, `applyLightUpdate`.
 
 ## Registries
 
 Static registries are exported from `dripleaf` (and `@dripleaf/registry` / `@dripleaf/protocol`):
 
-- `Items.byId(id)?.name`, `Items.byName(name)?.id` (accepts an optional `minecraft:` prefix), `Items.all`, `Items.length`.
-- `Blocks.byName(name)` / `Blocks.byStateId(id)` → `{ min, max, name, shape, solid }`, `Blocks.all`.
-- `BlockStates.byId(stateId)` → `{ id, name, properties, property(key), collisionBoxes, outlineBoxes }`, `BlockStates.count`.
+- `Items.byId[id]?.name`, `Items.byName[name]?.id` (accepts an optional `minecraft:` prefix), `Items.all`, `Items.length`.
+- `Blocks.byName[name]` / `Blocks.byStateId[id]` → `{ min, max, name, shape, solid }`, `Blocks.all`.
+- `BlockStates.byId[stateId]` → `{ id, name, properties, collisionBoxes, outlineBoxes }` or `undefined` for unknown ids, `BlockStates.count`.
 - `EntityTypes`, `Biomes`, `Attributes`, `MobEffects`, `Menus`, `Particles`, `ComponentTypes` — same `{ all, byId, byName, length }` shape.
-- `MetadataLayouts.layout(entityType)` — entity metadata layout by type id or name.
+- `MetadataLayouts.byId[id]`, `MetadataLayouts.byName[name]`, and `MetadataLayouts.base` fallback — entity metadata layouts.
 - `packetClassFor(state, direction, id)?.name` — packet class lookup by wire id.
+
+Server-supplied registries live on `bot.registryData`. For example, `bot.registryData.entries("minecraft:worldgen/biome")` returns a snapshot of the server's biome entries.
 
 ## Entities
 
-- `bot.entity(id)` → tracked `Entity` or undefined. Entities expose `id`, `type`, `position`, `yaw`, `pitch`, `velocity`, `metadata`, and (when attached) `attack()` and `interact({ hand, offset, sneaking })`.
+- `bot.entities.get(id)` → tracked `Entity` or undefined. Entities expose `id`, `type`, `position`, `yaw`, `pitch`, `velocity`, `metadata`, and (when attached) `attack()` and `interact({ hand, offset, sneaking })`.
 - `Villager` (villagers and wandering traders alike) adds `open(options)` (merchant GUI) plus the trading API below. Plain entities have no `open`.
 - `bot.entities.get(id)?.attack()` / `.interact()` — attack/interact by id.
 - `bot.entityViews.byId(id)` — rich view: typed metadata fields (`health`, `pose`, ...), `equipment`, `effects`, `attributes`, `passengers`, `vehicle`, `headYaw`, `isPlayer`, `isAlive`, `distanceTo()`. Views also delegate `attack()` / `interact()`.
@@ -270,6 +274,6 @@ Custom payloads: `bot.connection.send(new PlayServerboundCustomPayloadPacket({ i
 
 - One protocol version: Minecraft 26.3 (777).
 - No pathfinding in core (plugin territory).
-- No resource-pack downloading (packs are acknowledged and surfaced).
+- Resource-pack downloading is caller-owned.
 - Actions never wait for confirmation — check state/events yourself.
 - Dynamic light updates are only as fresh as the server's packets (26.3 servers send light on chunk load; placed light sources may not broadcast updates).

@@ -10,6 +10,7 @@ import {
   chatToPlain,
   chatToSegments,
   decodePacket,
+  nbtToPlain,
   packPosition,
   readAnonymousNbt,
   writeAnonymousNbt,
@@ -145,6 +146,27 @@ describe("nbt", () => {
     const writer = new Writer()
     writeAnonymousNbt(writer, tag)
     expect(readAnonymousNbt(new Reader(writer.finish()))).toEqual(tag)
+  })
+
+  test("preserves special compound keys and bigint longs in plain conversion", () => {
+    const tag: NbtValue = {
+      type: "compound",
+      value: Object.fromEntries([
+        ["__proto__", { type: "long", value: 9_007_199_254_740_993n }],
+        ["constructor", { type: "longArray", value: [9_007_199_254_740_993n] }],
+      ]),
+    }
+    const writer = new Writer()
+    writeAnonymousNbt(writer, tag)
+    const decoded = readAnonymousNbt(new Reader(writer.finish()))
+    expect(Object.keys(decoded.type === "compound" ? decoded.value : {})).toEqual(["__proto__", "constructor"])
+    expect(decoded).toEqual(tag)
+    expect(nbtToPlain(decoded)).toEqual(
+      Object.fromEntries([
+        ["__proto__", 9_007_199_254_740_993n],
+        ["constructor", [9_007_199_254_740_993n]],
+      ]),
+    )
   })
 })
 

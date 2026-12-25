@@ -2032,13 +2032,17 @@ const LAYOUTS: readonly MetadataLayout[] = [
 
 const ENTITY_LAYOUT_IDS: readonly number[] = [0, 0, 1, 2, 3, 4, 5, 6, 0, 0, 7, 8, 0, 0, 9, 10, 11, 12, 13, 14, 14, 15, 16, 0, 0, 17, 18, 19, 20, 21, 18, 22, 23, 24, 0, 0, 25, 26, 13, 27, 28, 29, 30, 12, 31, 28, 32, 33, 13, 28, 34, 28, 35, 28, 36, 37, 38, 39, 40, 41, 12, 42, 43, 44, 29, 45, 17, 46, 27, 33, 47, 48, 49, 50, 42, 0, 0, 13, 13, 51, 13, 52, 0, 0, 53, 13, 17, 54, 26, 55, 0, 0, 56, 49, 57, 0, 0, 58, 12, 59, 60, 61, 62, 63, 64, 65, 0, 0, 28, 28, 66, 54, 67, 68, 69, 70, 13, 12, 71, 72, 52, 28, 73, 28, 74, 17, 75, 16, 0, 0, 76, 12, 77, 78, 79, 80, 81, 17, 51, 82, 83, 84, 85, 86, 67, 87, 88, 13, 89, 90, 12, 91, 92, 93, 27, 72, 94, 95, 27, 96, 97]
 
-const ENTITY_IDS = new Map(EntityTypes.all.map((e) => [e.name, e.id]))
-
+const base = LAYOUTS[13]
+const byId: readonly (MetadataLayout | undefined)[] = ENTITY_LAYOUT_IDS.map((id) => LAYOUTS[id])
+const byName: Partial<Record<string, MetadataLayout>> = Object.create(null)
+for (const { id, name } of EntityTypes.all) {
+  byName[name] = byId[id]
+  byName[`minecraft:${name}`] = byId[id]
+}
 
 export const MetadataLayouts = {
-  layout(entityType: number | string): MetadataLayout {
-    const id = typeof entityType === "string" ? ENTITY_IDS.get(entityType.replace(/^minecraft:/, "")) : entityType
-    return LAYOUTS[id === undefined ? 13 : (ENTITY_LAYOUT_IDS[id] ?? 13)]
-  },
+  base,
+  byId,
+  byName: byName as Readonly<typeof byName>,
   coverage: { layouts: LAYOUTS.length, entityTypes: ENTITY_LAYOUT_IDS.length, baseLayout: 13 } as const,
-}
+} as const

@@ -17,9 +17,7 @@ import {
   type RemoveEffectPacket,
 } from "./entity-state"
 import { EntityTracking, type EntityLinkPacket, type PassengersPacket, type RotateHeadPacket } from "./entity-extras"
-import { ClickMode, clickWindow, type ContainerHost } from "./containers"
-import { MERCHANT_RESULT_SLOT, offerCosts, validateOffers, type MerchantOffer, type TradeCheck } from "./trading"
-import { PlayServerboundSelectTradePacket } from "@dripleaf/protocol"
+import { MerchantState, type MerchantOffer, type TradeCheck } from "./trading"
 
 export class Entity {
   readonly kind: "entity" | "villager" = "entity"
@@ -70,23 +68,51 @@ export interface EntityInteractionOptions {
   sneaking?: boolean
 }
 
+type EntityMetadataView = Pick<
+  EntityMetadata,
+  "get" | "raw" | "all" | "health" | "customName" | "pose" | "flags" | "airSupply"
+>
+
+export type EntityViewData = Omit<Readonly<Entity>, "position" | "velocity" | "metadata" | "metadataFields"> & {
+  position: Readonly<Vec3>
+  velocity: Readonly<Vec3>
+  metadata: ReadonlyMap<number, unknown>
+  metadataFields: EntityMetadataView
+}
+
 export class Villager extends Entity {
   override readonly kind = "villager"
 
-  offers: MerchantOffer[] = []
-  selectedIndex = -1
-  villagerLevel = 0
-  villagerXp = 0
-  showProgress = false
-  canRestock = false
   containerId: number | undefined = undefined
 
-  private tradingHost?: ContainerHost
+  private merchant?: MerchantState
   private onOpenRequest?: (villager: Villager) => void
 
-  attachTrading(host: ContainerHost, onOpen?: (villager: Villager) => void): void {
-    this.tradingHost = host
+  attachTrading(merchant: MerchantState, onOpen?: (villager: Villager) => void): void {
+    this.merchant = merchant
     this.onOpenRequest = onOpen
+  }
+
+  get offers(): readonly MerchantOffer[] {
+    return this.containerId === undefined ? [] : (this.merchant?.forContainer(this.containerId) ?? [])
+  }
+  get selectedIndex(): number {
+    return this.containerId === undefined ? -1 : (this.merchant?.selectedIndex(this.containerId) ?? -1)
+  }
+  get tradeMetadata() {
+    return this.containerId === undefined ? undefined : this.merchant?.metadata.get(this.containerId)
+  }
+  get villagerLevel(): number {
+    return this.tradeMetadata?.villagerLevel ?? 0
+  }
+  get villagerXp(): number {
+    return this.tradeMetadata?.villagerXp ?? 0
+  }
+  get showProgress(): boolean {
+    return this.tradeMetadata?.showProgress ?? false
+  }
+  get canRestock(): boolean {
+    return this.tradeMetadata?.canRestock ?? false
   }
 
   open(options: EntityInteractionOptions = {}): void {
@@ -94,34 +120,17 @@ export class Villager extends Entity {
     this.onOpenRequest?.(this)
   }
 
-  receiveOffers(packet: {
-    offers: MerchantOffer[]
-    villagerLevel: number
-    villagerXp: number
-    showProgress: boolean
-    canRestock: boolean
-  }): void {
-    this.offers = packet.offers
-    this.villagerLevel = packet.villagerLevel
-    this.villagerXp = packet.villagerXp
-    this.showProgress = packet.showProgress
-    this.canRestock = packet.canRestock
-    if (this.selectedIndex >= packet.offers.length) this.selectedIndex = -1
-  }
-
   clearOffers(): void {
-    this.offers = []
-    this.selectedIndex = -1
+    if (this.containerId !== undefined) this.merchant?.forget(this.containerId)
     this.containerId = undefined
   }
 
   costs(index: number) {
-    return this.offers[index] ? offerCosts(this.offers[index]) : []
+    return this.merchant?.costs(this.requireContainerId(), index) ?? []
   }
 
   validate(index: number): TradeCheck {
-    const host = this.requireTradingHost()
-    return validateOffers(host, this.requireContainerId(), index, this.offers)
+    return this.requireMerchant().validate(this.requireContainerId(), index)
   }
 
   canAfford(index: number): boolean {
@@ -129,21 +138,11 @@ export class Villager extends Entity {
   }
 
   select(index: number): void {
-    const host = this.requireTradingHost()
-    if (index < 0 || index >= this.offers.length)
-      throw new RangeError(`trade index ${index} out of range (${this.offers.length} offers)`)
-    host.connection.send(new PlayServerboundSelectTradePacket({ item: index }))
-    this.selectedIndex = index
+    this.requireMerchant().select(this.requireContainerId(), index)
   }
 
   trade(index: number, shift = false): void {
-    const host = this.requireTradingHost()
-    const containerId = this.requireContainerId()
-    this.select(index)
-    clickWindow(host, MERCHANT_RESULT_SLOT, shift ? ClickMode.Shift : ClickMode.Left, { menuType: 19 }, containerId)
-    // a plain click with a full cursor can't pick up the result, so the
-    // trade didn't happen; only count it when the result could move
-    if (shift || !host.inventory.cursor) this.markTraded(index)
+    this.requireMerchant().trade(this.requireContainerId(), index, shift)
   }
 
   tradeChecked(index: number, shift = false): TradeCheck {
@@ -161,35 +160,16 @@ export class Villager extends Entity {
   }
 
   findCheapest(itemId: number): number {
-    let best = -1
-    let bestCost = Infinity
-    this.offers.forEach((offer, index) => {
-      if (offer.result?.id !== itemId || offer.outOfStock) return
-      const cost = offerCosts(offer).reduce((sum, entry) => sum + entry.count, 0)
-      if (cost < bestCost) {
-        best = index
-        bestCost = cost
-      }
-    })
-    return best
+    return this.requireMerchant().findCheapest(this.requireContainerId(), itemId)
   }
 
   tradeItem(itemId: number, shift = false): number {
-    const index = this.findCheapest(itemId)
-    if (index >= 0) this.trade(index, shift)
-    return index
+    return this.requireMerchant().tradeItem(this.requireContainerId(), itemId, shift)
   }
 
-  private markTraded(index: number): void {
-    const offer = this.offers[index]
-    if (!offer) return
-    offer.uses += 1
-    if (offer.uses >= offer.maxUses) offer.outOfStock = true
-  }
-
-  private requireTradingHost(): ContainerHost {
-    if (!this.tradingHost) throw new Error("villager trading transport is not configured")
-    return this.tradingHost
+  private requireMerchant(): MerchantState {
+    if (!this.merchant) throw new Error("villager trading transport is not configured")
+    return this.merchant
   }
 
   private requireContainerId(): number {
@@ -279,7 +259,7 @@ export class EntityView {
   player?: PlayerInfo
 
   constructor(
-    readonly entity: Entity,
+    readonly entity: EntityViewData,
     readonly state?: EntityState,
     readonly tracking?: EntityTracking,
     player?: PlayerInfo,
@@ -300,7 +280,7 @@ export class EntityView {
   }
 
   get typeName(): string {
-    return EntityTypes.byId(this.entity.type)?.name ?? String(this.entity.type)
+    return EntityTypes.byId[this.entity.type]?.name ?? String(this.entity.type)
   }
 
   get name(): string | undefined {
@@ -370,11 +350,11 @@ export class EntityView {
     return health === undefined || health > 0
   }
 
-  get position(): Vec3 {
+  get position(): Readonly<Vec3> {
     return this.entity.position
   }
 
-  get velocity(): Vec3 {
+  get velocity(): Readonly<Vec3> {
     return this.entity.velocity
   }
 
@@ -393,7 +373,7 @@ export class EntityView {
     return this.entity.attached
   }
 
-  distanceTo(target: Vec3 | EntityView): number {
+  distanceTo(target: Readonly<Vec3> | EntityView): number {
     const other = target instanceof EntityView ? target.position : target
     const dx = other.x - this.entity.position.x
     const dy = other.y - this.entity.position.y
@@ -442,7 +422,7 @@ export class EntityViewStore {
       new EntityMetadata(packet.type),
       packet.uuid,
     ] as const
-    const typeName = EntityTypes.byId(packet.type)?.name
+    const typeName = EntityTypes.byId[packet.type]?.name
     const entity =
       typeName === "villager" || typeName === "wandering_trader" ? new Villager(...values) : new Entity(...values)
     entity.actions = {

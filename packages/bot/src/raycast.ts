@@ -1,5 +1,5 @@
 import type { AABB, Vec3 } from "@dripleaf/protocol"
-import { BlockStates } from "@dripleaf/protocol"
+import { BlockStates, FULL_SHAPE } from "@dripleaf/protocol"
 import type { World } from "./world"
 
 export type BlockDirection = 0 | 1 | 2 | 3 | 4 | 5
@@ -52,9 +52,9 @@ export function raycast(world: World, origin: Vec3, direction: Vec3, maxDistance
   for (let x = minX; x <= maxX; x++) {
     for (let y = minY; y <= maxY; y++) {
       for (let z = minZ; z <= maxZ; z++) {
-        const block = world.getBlock(x, y, z)
+        const block = world.blockAt(x, y, z)
         if (!block) continue
-        for (const box of BlockStates.byId(block.stateId).outlineBoxes) {
+        for (const box of BlockStates.byId[block.stateId]?.outlineBoxes ?? FULL_SHAPE) {
           const hit = clipBox(origin, dir, maxDistance, box, { x, y, z })
           if (hit && (!best || hit.distance < best.distance)) best = hit
         }
@@ -93,7 +93,7 @@ export function placementPosition(hit: HitResult): Vec3 {
 
 export function canPlaceAt(world: World, hit: HitResult): boolean {
   const pos = placementPosition(hit)
-  const block = world.getBlock(pos.x, pos.y, pos.z)
+  const block = world.blockAt(pos.x, pos.y, pos.z)
   if (!block) return false
   return (
     block.stateId === 0 ||

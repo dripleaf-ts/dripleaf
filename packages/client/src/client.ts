@@ -349,6 +349,7 @@ export interface ClientOptions {
   plugins?: readonly Plugin[]
   locale?: string
   viewDistance?: number
+  resourcePackHandler?: (pack: ResourcePackInfo, respond: (status: number) => void) => void
 
   chatSigning?: boolean | ChatSession
   chatSessionRefresh?: boolean
@@ -413,16 +414,6 @@ export class Client {
   dimension = { name: "minecraft:overworld", minY: -64, height: 384 }
   readonly registryData = new RegistryData()
 
-  get registries(): Map<string, RegistryEntry[]> {
-    return this.registryData.raw
-  }
-
-  get rawRegistries(): Map<string, RegistryEntry[]> {
-    return this.registryData.raw
-  }
-  get tags(): RegistryData["tags"] {
-    return this.registryData.tags
-  }
   players = new Map<string, ClientPlayerInfo>()
   chatSession?: ChatSession
   readonly lastSeen = new LastSeenTracker()
@@ -509,6 +500,7 @@ export class Client {
       onResourcePack: (pack) => {
         this.events.emit("resourcePack", pack)
       },
+      handleResourcePack: options.resourcePackHandler,
       onTransfer: (host, port) => {
         this.handleTransfer(host, port)
       },

@@ -18,7 +18,7 @@ The point is simple: a change to packet code shouldn't touch the bot, and the bo
 
 ## Public API conventions
 
-- Common bot tasks start with `createBot`, named events, and bot methods such as `chat` and `blockAt`.
+- Common bot tasks start with `createBot`, named events, and bot methods such as `chat`; world lookups use `bot.world.blockAt`.
 - A packet class owns its wire codec and payload type. Packet listeners infer their payload type from the class.
 - Plugins receive a typed host and can return cleanup. Use `listen` for subscriptions that the plugin needs to release.
 - Each mutable store has one owner and a lifecycle. Packet handlers translate server updates into state changes and events at the appropriate layer.
