@@ -914,7 +914,15 @@ export class Bot extends Client {
       this.sendPlayerInput()
     },
     clearControls: (): void => {
-      this.movement.setControls({ forward: false, backward: false, left: false, right: false, jump: false, sprint: false, sneak: false })
+      this.movement.setControls({
+        forward: false,
+        backward: false,
+        left: false,
+        right: false,
+        jump: false,
+        sprint: false,
+        sneak: false,
+      })
     },
     startFallFlying: (): void => {
       this.physics.fallFlying = true
