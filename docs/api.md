@@ -49,7 +49,7 @@ Asks the server for the entity/block-entity NBT. Resolves with the returned tag 
 
 ## Events
 
-Subscribe with `bot.on(event, listener)`, `bot.once(event, listener)`, or `bot.listen(event, listener)` (returns an unsubscribe function). `bot.off(event, listener)` unsubscribes. Listeners that throw emit `pluginError` (and `error`) without breaking other listeners.
+Subscribe with `bot.on(event, listener)` or `bot.once(event, listener)`. `bot.off(event, listener)` unsubscribes. Listeners that throw emit `pluginError` (and `error`) without breaking other listeners.
 
 | Event                                                                                        | Payload                                               | Description                                                                      |
 | -------------------------------------------------------------------------------------------- | ----------------------------------------------------- | -------------------------------------------------------------------------------- |
@@ -252,7 +252,7 @@ Recipes and trading:
 
 ## Plugins
 
-Plugins are functions `(bot) => cleanup?` or `{ id, name, version, description, setup, dispose? }` via `defineBotPlugin`. Pass them in `createBot({ plugins })` or `bot.use(plugin)`. Loaded plugins: `bot.plugins`, `bot.unloadPlugin(idOrPlugin)`. See [plugins.md](plugins.md).
+Plugins are functions that accept a bot and optionally return a cleanup function. Pass them in `createBot({ plugins })` or `bot.use(plugin)`. To unload one, pass the same function to `bot.unloadPlugin(plugin)`. See [plugins.md](plugins.md).
 
 ## Raw packets
 

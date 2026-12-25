@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test"
 import { generateKeyPairSync } from "node:crypto"
 import { createServer, type Socket } from "node:net"
-import { Client, definePlugin } from "@dripleaf/client"
+import { Client } from "@dripleaf/client"
 
 const profile = { username: "Test", uuid: "00000000-0000-0000-0000-000000000001" }
 
@@ -37,15 +37,10 @@ test("quitting while authentication is pending cancels the connection attempt", 
 test("plugins receive end before cleanup", () => {
   const calls: string[] = []
   const client = new Client({ host: "localhost" })
-  client.use(
-    definePlugin("listener", (host) => {
-      const stop = host.listen("end", () => calls.push("end"))
-      return () => {
-        calls.push("cleanup")
-        stop()
-      }
-    }),
-  )
+  client.use((host) => {
+    host.on("end", () => calls.push("end"))
+    return () => calls.push("cleanup")
+  })
   client.quit()
   client.quit()
   expect(calls).toEqual(["end", "cleanup"])
@@ -65,16 +60,18 @@ test("cancelling a new authentication attempt emits its own end event", async ()
 test("an end listener can replace a plugin while starting a new connection", async () => {
   const client = new Client({ host: "localhost", auth: { getProfile: () => new Promise(() => {}) } })
   const cleaned: string[] = []
-  client.use(definePlugin("example", () => () => cleaned.push("old")))
+  const oldPlugin = () => () => cleaned.push("old")
+  const newPlugin = () => () => cleaned.push("new")
+  client.use(oldPlugin)
   let connecting: Promise<unknown> | undefined
   client.once("end", () => {
-    client.unloadPlugin("example")
-    client.use(definePlugin("example", () => () => cleaned.push("new")))
+    client.unloadPlugin(oldPlugin)
+    client.use(newPlugin)
     connecting = client.connect()
   })
   client.quit("first")
   expect(cleaned).toEqual(["old"])
-  expect(client.plugins.map((plugin) => plugin.id)).toEqual(["example"])
+  expect(client.plugins).toEqual([newPlugin])
   client.quit("second")
   await expect(connecting!).rejects.toThrow("second")
   expect(cleaned).toEqual(["old", "new"])
