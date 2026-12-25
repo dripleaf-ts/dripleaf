@@ -47,7 +47,7 @@ describe("bot inventory API", () => {
   })
 
   test("inventory views map existing player slots", () => {
-    const bot = new Bot({ host: "localhost", username: "InventoryViews", physics: false })
+    const bot = new Bot({ host: "localhost", username: "InventoryViews", physics: "disabled" })
     const items = Array.from({ length: 46 }, (_, id) => ({
       id,
       count: 1,
