@@ -102,7 +102,8 @@ describe("low level bot actions", () => {
     expect(first.tradeMetadata).toBeUndefined()
     expect(first.containerId).toBeUndefined()
 
-    bot.closeWindow(1)
+    bot.openContainer = open
+    bot.window?.close()
     expect(second.tradeMetadata).toBeUndefined()
   })
 

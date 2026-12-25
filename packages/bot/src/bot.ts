@@ -29,6 +29,7 @@ import {
   clickWindow,
   close,
   setCreativeSlot as applyCreativeSlot,
+  selectHotbar as selectInventoryHotbar,
   drag as dragInventorySlots,
   menuLayout,
   PLAYER_WINDOW,
@@ -92,6 +93,41 @@ export class Inventory {
   windows = new Map<number, (ItemStack | null)[]>()
   stateIds = new Map<number, number>()
   data = new Map<number, Map<number, number>>()
+
+  constructor(private readonly bot: Bot) {}
+
+  get held(): { item: NonNullable<(typeof Items.byId)[number]>; stack: ItemStack } | undefined {
+    const stack = this.bot.heldItem
+    const item = stack && Items.byId[stack.id]
+    return item && stack ? { item, stack } : undefined
+  }
+
+  click(slot: number, mode: ClickMode, options: ClickOptions = {}): ClickValue {
+    return clickWindow(this.bot, slot, mode, options)
+  }
+
+  drag(slots: readonly number[], kind: DragKind = "Left"): ClickValue[] {
+    return dragInventorySlots(this.bot, slots, kind)
+  }
+
+  drop(all = false): void {
+    const selected = this.selectedSlot
+    const layout = this.bot.window ? menuLayout(this.bot.window.menuType ?? -1) : undefined
+    const slot = this.bot.window ? (layout?.containerSlots ?? 0) + 27 + selected : 36 + selected
+    this.click(slot, ClickMode.Drop, { all })
+  }
+
+  selectHotbar(slot: number): void {
+    selectInventoryHotbar(this.bot, slot)
+  }
+
+  setCreativeSlot(slot: number, item: ItemStack | null): void {
+    applyCreativeSlot(this.bot, slot, item)
+  }
+
+  close(): void {
+    this.bot.window?.close()
+  }
 }
 
 export type ControlName = keyof Controls
@@ -116,7 +152,7 @@ export class Bot extends Client {
   commandRegistry?: CommandRegistry
   private suggestionId = 1
   readonly controls: Controls = defaultControls()
-  readonly inventory = new Inventory()
+  readonly inventory: Inventory
   readonly entityViews = new EntityViewStore()
   readonly entities = this.entityViews.entities
   readonly entityState = this.entityViews.state
@@ -151,6 +187,7 @@ export class Bot extends Client {
   constructor(options: BotOptions) {
     const { physics: _physics, autoPhysics: _autoPhysics, plugins, ...clientOptions } = options
     super(clientOptions)
+    this.inventory = new Inventory(this)
     this.entityViews.interact = (entityId, hand, offset, sneaking) => {
       this.connection.send(
         new PlayServerboundInteractPacket({
@@ -689,9 +726,29 @@ export class Bot extends Client {
     )
   }
 
-  get heldItemName(): string | null {
-    const item = this.heldItem
-    return item ? (Items.byId[item.id]?.name ?? null) : null
+  get window():
+    | {
+        readonly containerId: number
+        readonly menuType?: number
+        click(slot: number, mode: ClickMode, options?: ClickOptions): ClickValue
+        close(): void
+      }
+    | undefined {
+    const active = this.openContainer
+    if (!active) return undefined
+    return {
+      containerId: active.containerId,
+      menuType: active.menuType,
+      click: (slot, mode, options) => {
+        if (this.openContainer?.containerId !== active.containerId) throw new Error("window is no longer active")
+        return clickWindow(this, slot, mode, options, active.containerId)
+      },
+      close: () => {
+        if (this.openContainer?.containerId !== active.containerId) return
+        close(this, active.containerId)
+        this.clearMerchantWindow(active.containerId)
+      },
+    }
   }
 
   startPhysics(): void {
@@ -1067,66 +1124,11 @@ export class Bot extends Client {
     this.connection.send(new PlayServerboundTeleportToEntityPacket({ uuid }))
   }
 
-  clickSlot(slot: number, button = 0, mode = 0, containerId = this.openContainer?.containerId ?? PLAYER_WINDOW): void {
-    let click: ClickMode = ClickMode.Left
-    let options: ClickOptions = {}
-    if (mode === 0) click = button === 1 ? ClickMode.Right : ClickMode.Left
-    else if (mode === 1) click = ClickMode.Shift
-    else if (mode === 2) {
-      click = ClickMode.NumberKey
-      options = { key: button }
-    } else if (mode === 3) click = ClickMode.Clone
-    else if (mode === 4) {
-      click = ClickMode.Drop
-      options = { all: button === 1 }
-    } else if (mode === 6) click = ClickMode.DoubleClick
-    else if (mode === 5) throw new Error("use dragSlots for quick-craft clicks")
-    else throw new RangeError(`unknown container click mode ${mode}`)
-    clickWindow(this, slot, click, options, containerId)
-  }
-
-  clickSlotWithMode(
-    slot: number,
-    mode: ClickMode,
-    options: ClickOptions = {},
-    containerId = this.openContainer?.containerId ?? PLAYER_WINDOW,
-  ): void {
-    if (mode === ClickMode.Drag) throw new Error("use dragSlots for quick-craft clicks")
-    clickWindow(this, slot, mode, options, containerId)
-  }
-
-  dropHeldItem(all = false): void {
-    const selected = this.inventory.selectedSlot
-    let slot = 36 + selected
-    if (this.openContainer) {
-      const layout = menuLayout(this.openContainer.menuType ?? -1)
-      slot = (layout?.containerSlots ?? 0) + 27 + selected
-    }
-    this.clickSlotWithMode(slot, ClickMode.Drop, { all })
-  }
-
-  dragSlots(
-    slots: readonly number[],
-    kind: DragKind = "Left",
-    containerId = this.openContainer?.containerId ?? PLAYER_WINDOW,
-  ): ClickValue[] {
-    return dragInventorySlots(this, slots, kind, containerId)
-  }
-
-  closeWindow(containerId = this.openContainer?.containerId ?? PLAYER_WINDOW): void {
-    close(this, containerId)
-    this.clearMerchantWindow(containerId)
-  }
-
   private clearMerchantWindow(containerId: number): void {
     if (this.activeVillager?.containerId === containerId) {
       this.activeVillager.clearOffers()
       this.activeVillager = null
     } else this.merchantState.forget(containerId)
-  }
-
-  setCreativeSlot(slot: number, item: ItemStack | null): void {
-    applyCreativeSlot(this, slot, item)
   }
 
   private readonly pendingSuggestions = new Map<number, (texts: string[]) => void>()

@@ -133,7 +133,7 @@ export class MerchantState {
     return offer ? offerCosts(offer) : []
   }
 
-  resultItem(containerId = defaultContainerId(this.host)): ItemStack | null {
+  resultItem(containerId = defaultContainerId(this.host)): ItemStack | undefined {
     return windowItem(this.host, MERCHANT_RESULT_SLOT, containerId)
   }
 

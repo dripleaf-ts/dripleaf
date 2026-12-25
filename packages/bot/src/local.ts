@@ -5,7 +5,6 @@ import {
   DataComponentPatch,
   EntityTypes,
   ItemStack,
-  Items,
   type ChunkData,
   type NbtValue,
   type UpdateLight,
@@ -489,11 +488,6 @@ export class LocalClient {
 
   get heldItem(): ItemStack | null {
     return cloneStack(this.inventory.slots[36 + this.inventory.selectedSlot] ?? null)
-  }
-
-  get heldItemName(): string | null {
-    const item = this.heldItem
-    return item ? (Items.byId[item.id]?.name ?? null) : null
   }
 
   selectSlot(slot: number): void {

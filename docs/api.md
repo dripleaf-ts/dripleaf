@@ -130,12 +130,13 @@ The `packet` event emits decoded packet _instances_ for known packets (raw info 
 | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `bot.world`                                                      | `World`: chunk map + block/biome/light lookups                                                                                                                            |
 | `bot.physics`                                                    | Player physics state (`position`, `velocity`, `yaw`, `pitch`, `onGround`, `fallFlying`, `flying`, `noclip`, `airSupply`, ...). Frozen while the current chunk is unloaded |
-| `bot.inventory`                                                  | Player inventory: `slots` (46, menu-indexed), `selectedSlot`, `cursor`, `windows`, `stateIds`, `data`                                                                     |
+| `bot.inventory`                                                  | Player inventory: `slots` (46, menu-indexed), `selectedSlot`, `cursor`, `windows`, `stateIds`, `data`; typed click, drag, drop, hotbar and creative-slot operations       |
 | `bot.openContainer`                                              | Currently open container `{ containerId, menuType, title }` or undefined                                                                                                  |
 | `bot.entities`                                                   | Tracked entities by runtime id (`Map<number, Entity>`)                                                                                                                    |
 | `bot.entityViews`                                                | Rich entity views (`byId(id)`, `all`) with metadata/equipment/effects                                                                                                     |
 | `bot.entityState` / `bot.entityTracking`                         | Raw per-entity state stores                                                                                                                                               |
-| `bot.heldItem` / `bot.heldItemName`                              | Selected hotbar stack (falls back to main-hand equipment)                                                                                                                 |
+| `bot.heldItem`                                                   | Selected hotbar stack (falls back to main-hand equipment); `bot.inventory.held?.item.name` gives its item name                                                            |
+| `bot.window`                                                     | Active window object with `click(slot, mode)` and `close()`; undefined when no window is active                                                                           |
 | `bot.position`                                                   | Feet position (kept in sync with physics)                                                                                                                                 |
 | `bot.entityId`, `bot.profile`, `bot.username`                    | Own identity                                                                                                                                                              |
 | `bot.health` / `bot.food` / `bot.saturation` / `bot.dead`        | Vitals (`dead` is derived from health ≤ 0)                                                                                                                                |
@@ -222,17 +223,15 @@ Server-supplied registries live on `bot.registryData`. For example, `bot.registr
 
 Player inventory slots are **menu-indexed** (hotbar = 36–44, main = 9–35, armor = 5–8, offhand = 45), matching click packets.
 
-- `bot.clickSlot(slot, button = 0, mode = 0, containerId?)` — modes: `0` left/right (button 1 = right), `1` shift, `2` number-key (button = hotbar index), `3` clone, `4` drop (button 1 = drop all). Drag throws — use `dragSlots`.
-- `bot.clickSlotWithMode(slot, mode, options?)` — typed modes (`ClickMode.Left/Right/Shift/NumberKey/Drop/DoubleClick/Clone`) with options (`key`, `all`, `creative`, `itemTags`, `recipeBook`, `menuType`). NumberKey `key: 40` swaps with the offhand.
-- `bot.dragSlots(slots, kind = "Left", containerId?)` — quick-craft drag (`Left`/`Right`/`Middle`); sends start/add/end phases. Middle clones in creative and never consumes the cursor.
-- `bot.dropHeldItem(all = false)` — throw the held stack (or one item).
-- `bot.closeWindow(containerId?)` — close the open container (clears local state immediately).
-- `bot.setCreativeSlot(inventorySlot, item)` — creative-mode direct slot set. Slot is an **inventory** index (0–8 hotbar, 9–35 main, 36–39 armor, 40 offhand).
+- `bot.inventory.click(slot, mode, options?)` — typed `ClickMode` only (`Left`, `Right`, `Shift`, `NumberKey`, `Drop`, `DoubleClick`, `Clone`); NumberKey accepts `key: 40` to swap with offhand. Drag is compound; use `bot.inventory.drag(slots, kind)`.
+- `bot.window?.click(slot, mode)` / `bot.window?.close()` — act on the currently open window without passing its container ID. A stale window handle cannot click a replacement window.
+- `bot.inventory.drop(all = false)` — throw the held stack (or one item); `bot.inventory.selectHotbar(slot)` changes the selected hotbar slot.
+- `bot.inventory.setCreativeSlot(inventorySlot, item)` — creative-mode direct slot set. Slot is an **inventory** index (0–8 hotbar, 9–35 main, 36–39 armor, 40 offhand).
 - `bot.clickContainerButton(buttonId, containerId?)` — menu buttons (enchanting, stonecutter, beacon GUI, ...).
 - `bot.renameItem(name)` — anvil rename (anvil GUI must be open).
 - `bot.pickBlock(position, includeData?)` / `bot.pickEntity(entityId, includeData?)` — creative pick-block/pick-entity.
 - Bundle interactions are modeled in prediction: click a bundle with an item to insert, right-click a bundle to extract the last item, left-click to take the whole bundle. `bot.selectBundleItem(slotId, selectedIndex)` tells the server the selected bundle slot.
-- `bot.heldItem` reads the selected hotbar slot (falls back to main-hand equipment).
+- `bot.heldItem` reads the selected hotbar slot (falls back to main-hand equipment); item names come from `bot.inventory.held?.item.name`.
 
 Recipes and trading:
 
