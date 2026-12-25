@@ -157,7 +157,7 @@ describe("world environment", () => {
 
 test("Bot clears world caches and applies dimension settings on respawn", () => {
   const bot = createBot({ host: "localhost", physics: false })
-  bot.setState("play")
+  bot.state = "play"
   const respawnIn = (name: string) => {
     const packet = new PlayClientboundRespawnPacket({
       worldState: new SpawnInfo(0, name, 0n, "survival", null, false, false, null, 0, 64),

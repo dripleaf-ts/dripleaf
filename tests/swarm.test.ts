@@ -20,8 +20,10 @@ class FakeBot implements SwarmBot {
     this.chats.push(message)
   }
 
-  setControlState(name: ControlName, state: boolean): void {
-    this.controls.push([name, state])
+  movement = {
+    setControls: (controls: Partial<Record<ControlName, boolean>>) => {
+      this.controls.push(...(Object.entries(controls) as [ControlName, boolean][]))
+    },
   }
 
   look(yaw: number, pitch: number): void {

@@ -24,7 +24,7 @@ export const loginHandlers = {
     }
     client.events.emit("login", client.profile)
     client.connection.send(new LoginServerboundLoginAcknowledgedPacket(undefined))
-    client.setState("configuration")
+    client.state = "configuration"
     client.sendConfigurationSettings()
   },
   login_plugin_request: async (client, request) => {

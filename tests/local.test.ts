@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { Writer, type ChunkData, type ItemStack } from "@dripleaf/protocol"
+import { Items, Writer, type ChunkData, type ItemStack } from "@dripleaf/protocol"
 import { LocalClient } from "../packages/bot/src/local"
 import { World } from "../packages/bot/src/world"
 
@@ -361,7 +361,7 @@ describe("LocalClient inventory, effects and attributes", () => {
 
     client.setSlot(36, sword)
     expect(client.heldItem).toEqual(sword)
-    expect(client.heldItemName).toBe("stone")
+    expect(Items.byId[client.heldItem!.id]?.name).toBe("stone")
 
     client.selectSlot(1)
     client.setHeldItem(pickaxe)

@@ -242,8 +242,8 @@ export function windowItem(
   host: ContainerHost,
   slot: number,
   containerId = defaultContainerId(host),
-): ItemStack | null {
-  return windowSlots(host, containerId)?.[slot] ?? null
+): ItemStack | undefined {
+  return windowSlots(host, containerId)?.[slot] ?? undefined
 }
 
 export function windowData(
