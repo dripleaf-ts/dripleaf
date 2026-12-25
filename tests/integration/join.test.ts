@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { createBot, Items } from "dripleaf"
+import { ClickMode, createBot, Items } from "dripleaf"
 import { waitForEvent } from "../wait-for"
 
 const enabled = process.env.DRIPLEAF_INTEGRATION === "1"
@@ -55,8 +55,8 @@ describe.skipIf(!enabled)("real server", () => {
         })
         bot.chat("/item replace entity @s hotbar.0 with minecraft:stone 3")
         await given
-        bot.clickSlot(36)
-        bot.clickSlot(37)
+        bot.inventory.click(36, ClickMode.Left)
+        bot.inventory.click(37, ClickMode.Left)
         expect(bot.inventory.cursor).toBeNull()
         expect(bot.inventory.slots[36]).toBeNull()
         expect(bot.inventory.slots[37]).toMatchObject({ id: stone, count: 3 })
@@ -78,8 +78,8 @@ describe.skipIf(!enabled)("real server", () => {
         bot.chat("/execute if items entity @s hotbar.1 minecraft:stone run tp @s ~ ~1 ~")
         expect((await confirmed).y).toBe(oldY + 1)
 
-        bot.clickSlot(37)
-        bot.dragSlots([38, 39], "Right")
+        bot.inventory.click(37, ClickMode.Left)
+        bot.inventory.drag([38, 39], "Right")
         expect(bot.inventory.slots[38]).toMatchObject({ id: stone, count: 1 })
         expect(bot.inventory.slots[39]).toMatchObject({ id: stone, count: 1 })
         expect(bot.inventory.cursor).toMatchObject({ id: stone, count: 1 })
