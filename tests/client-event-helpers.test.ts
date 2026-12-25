@@ -42,4 +42,35 @@ describe("client event helpers", () => {
     client.events.emit("packet", new PlayClientboundSetHealthPacket({ health: 8, food: 20, saturation: 1 }))
     expect(received).toEqual([8])
   })
+
+  test("offPacket removes one matching registration and permits reuse", () => {
+    const client = new Client({ host: "localhost" })
+    const received: number[] = []
+    const handler = (packet: PlayClientboundSetHealthPacket) => received.push(packet.data.health)
+    client.onPacket(PlayClientboundSetHealthPacket, handler)
+    client.onPacket(PlayClientboundSetHealthPacket, handler)
+    client.offPacket(PlayClientboundSetHealthPacket, handler)
+    client.events.emit("packet", new PlayClientboundSetHealthPacket({ health: 8, food: 20, saturation: 1 }))
+    expect(received).toEqual([8])
+    client.offPacket(PlayClientboundSetHealthPacket, handler)
+    client.onPacket(PlayClientboundSetHealthPacket, handler)
+    client.events.emit("packet", new PlayClientboundSetHealthPacket({ health: 7, food: 20, saturation: 1 }))
+    expect(received).toEqual([8, 7])
+  })
+
+  test("plugin unload removes typed packet listeners", () => {
+    const client = new Client({ host: "localhost" })
+    const received: number[] = []
+    const handler = (packet: PlayClientboundSetHealthPacket) => received.push(packet.data.health)
+    const plugin = (target: Client) => {
+      target.onPacket(PlayClientboundSetHealthPacket, handler)
+    }
+    client.use(plugin)
+    expect(client.unloadPlugin(plugin)).toBe(true)
+    client.events.emit("packet", new PlayClientboundSetHealthPacket({ health: 8, food: 20, saturation: 1 }))
+    expect(received).toEqual([])
+    client.use(plugin)
+    client.events.emit("packet", new PlayClientboundSetHealthPacket({ health: 7, food: 20, saturation: 1 }))
+    expect(received).toEqual([7])
+  })
 })

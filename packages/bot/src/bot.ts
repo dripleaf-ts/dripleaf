@@ -41,7 +41,6 @@ import {
 } from "./containers"
 import { PlayServerboundPlayerInputPacket } from "@dripleaf/protocol"
 import { PlayServerboundClientCommandPacket } from "@dripleaf/protocol"
-import { PlayServerboundCommandSuggestionPacket } from "@dripleaf/protocol"
 import { PlayServerboundInteractPacket } from "@dripleaf/protocol"
 import { PlayServerboundMovePlayerPosRotPacket, PlayServerboundMoveVehiclePacket } from "@dripleaf/protocol"
 import { PlayServerboundClientTickEndPacket } from "@dripleaf/protocol"
@@ -90,6 +89,28 @@ export class Inventory {
   windows = new Map<number, (ItemStack | null)[]>()
   stateIds = new Map<number, number>()
   data = new Map<number, Map<number, number>>()
+
+  get hotbar(): readonly (ItemStack | null)[] {
+    return Array.from({ length: 9 }, (_, i) => this.slots[36 + i] ?? null)
+  }
+
+  get armor(): Readonly<{
+    boots: ItemStack | null
+    leggings: ItemStack | null
+    chestplate: ItemStack | null
+    helmet: ItemStack | null
+  }> {
+    return {
+      boots: this.slots[8] ?? null,
+      leggings: this.slots[7] ?? null,
+      chestplate: this.slots[6] ?? null,
+      helmet: this.slots[5] ?? null,
+    }
+  }
+
+  get offhand(): ItemStack | null {
+    return this.slots[45] ?? null
+  }
 
   constructor(private readonly bot: Bot) {}
 
@@ -147,7 +168,6 @@ export class Bot extends Client {
   )
   readonly combat = createCombatState()
   commandRegistry?: CommandRegistry
-  private suggestionId = 1
   readonly controls: Controls = defaultControls()
   readonly inventory: Inventory
   private readonly entityStore = new EntityViewStore()
@@ -176,6 +196,15 @@ export class Bot extends Client {
   private tickTimer?: ReturnType<typeof setInterval>
   private positionKnown = false
   private readonly pendingWindowSlots = new Map<number, Map<number, ItemStack | null>>()
+  private windowView?: {
+    active: NonNullable<Client["openContainer"]>
+    view: {
+      readonly containerId: number
+      readonly menuType?: number
+      click(slot: number, mode: ClickMode, options?: ClickOptions): ClickValue
+      close(): void
+    }
+  }
   private vehicleState: Vehicle | null = null
   private movementSpeedAttribute: number | null = null
   private effectModifierKey = ""
@@ -205,6 +234,7 @@ export class Bot extends Client {
     this.world.setConnection(
       (packet) => this.connection.send(packet),
       (sequence) => this.blockPrediction.allocate(sequence),
+      (position) => this.queryBlockEntityTags(position),
     )
     this.physics = new Physics(this.world)
     this.blockPrediction = BlockPrediction.forWorld(this.world)
@@ -301,6 +331,11 @@ export class Bot extends Client {
       this.resetWorld(true)
       if (this.player) this.player.gameMode = this.gameMode
       this.applyDimension(this.dimension)
+    })
+
+    this.on("openScreen", (screen) => {
+      this.openContainer = screen
+      this.windowView = undefined
     })
 
     this.on("position", (position) => {
@@ -411,6 +446,13 @@ export class Bot extends Client {
       this.inventory.windows.delete(packet.containerId)
       this.inventory.stateIds.delete(packet.containerId)
       this.inventory.data.delete(packet.containerId)
+      if (this.openContainer?.containerId === packet.containerId) this.windowView = undefined
+      if (this.openContainer?.containerId === packet.containerId) this.openContainer = undefined
+    })
+
+    this.on("end", () => {
+      this.windowView = undefined
+      this.openContainer = undefined
     })
 
     this.on("cursorItem", (packet) => {
@@ -569,13 +611,6 @@ export class Bot extends Client {
     this.on("scoreboardReset", (packet) => this.scoreboard.resetScore(packet))
     this.on("team", (packet) => this.scoreboard.setPlayerTeam(packet))
     this.on("stats", (packet) => this.statistics.handleAward(packet))
-    this.on("commandSuggestions", (packet) => {
-      const resolve = this.pendingSuggestions.get(packet.id)
-      if (!resolve) return
-      this.pendingSuggestions.delete(packet.id)
-      this.pendingSuggestionRejects.delete(packet.id)
-      resolve(packet.suggestions.map((suggestion) => suggestion.text))
-    })
     this.on("merchantOffers", (packet) => {
       this.merchantState.handleOffers(packet)
     })
@@ -594,6 +629,7 @@ export class Bot extends Client {
       this.activeVillager = this.pendingVillager = null
       this.mountScreenEntityId = packet.entityId
       this.openContainer = { containerId: packet.containerId, menuType: -3, title: "" }
+      this.windowView = undefined
     })
     this.on("setCamera", (packet) => {
       this.cameraEntityId = packet.cameraId
@@ -721,9 +757,6 @@ export class Bot extends Client {
     this.on("end", () => {
       this.stopPhysics()
       this.entityStore.clearEntities()
-      for (const reject of this.pendingSuggestionRejects.values()) reject(new Error("connection closed"))
-      this.pendingSuggestions.clear()
-      this.pendingSuggestionRejects.clear()
     })
     this.on("configurationStart", () => this.stopPhysics())
     this.on("configurationEnd", () => {
@@ -766,19 +799,23 @@ export class Bot extends Client {
     | undefined {
     const active = this.openContainer
     if (!active) return undefined
-    return {
+    if (this.windowView?.active === active) return this.windowView.view
+    const view = {
       containerId: active.containerId,
       menuType: active.menuType,
-      click: (slot, mode, options) => {
-        if (this.openContainer !== active) throw new Error("window is no longer active")
+      click: (slot: number, mode: ClickMode, options?: ClickOptions) => {
+        if (this.openContainer !== active || this.windowView !== thisView) throw new Error("window is no longer active")
         return clickWindow(this, slot, mode, options, active.containerId)
       },
       close: () => {
-        if (this.openContainer !== active) return
+        if (this.openContainer !== active || this.windowView !== thisView) return
         close(this, active.containerId)
         this.clearMerchantWindow(active.containerId)
       },
     }
+    const thisView = { active, view }
+    this.windowView = thisView
+    return view
   }
 
   startPhysics(): void {
@@ -1192,36 +1229,6 @@ export class Bot extends Client {
       this.activeVillager.clearOffers()
       this.activeVillager = null
     } else this.merchantState.forget(containerId)
-  }
-
-  private readonly pendingSuggestions = new Map<number, (texts: string[]) => void>()
-  private readonly pendingSuggestionRejects = new Map<number, (error: Error) => void>()
-
-  requestCommandSuggestions(text: string): Promise<string[]> {
-    const id = this.suggestionId++
-    return new Promise<string[]>((resolve, reject) => {
-      const timer = setTimeout(() => {
-        this.pendingSuggestions.delete(id)
-        if (this.pendingSuggestionRejects.delete(id)) reject(new Error("command suggestion request timed out"))
-      }, 15_000)
-      const wrappedResolve = (texts: string[]) => {
-        clearTimeout(timer)
-        resolve(texts)
-      }
-      this.pendingSuggestions.set(id, wrappedResolve)
-      this.pendingSuggestionRejects.set(id, (error) => {
-        clearTimeout(timer)
-        reject(error)
-      })
-      try {
-        this.connection.send(new PlayServerboundCommandSuggestionPacket({ id, command: text }))
-      } catch (error) {
-        clearTimeout(timer)
-        this.pendingSuggestions.delete(id)
-        this.pendingSuggestionRejects.delete(id)
-        throw error
-      }
-    })
   }
 
   raycast(distance = 4.5): HitResult | null {

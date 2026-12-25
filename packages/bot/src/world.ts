@@ -13,19 +13,30 @@ import {
   type Vec3,
 } from "@dripleaf/protocol"
 import { Chunk, decodeChunkBiomes, decodeChunkData } from "./chunk"
+import type { Hand } from "./entity-view"
 
 interface BlockConnection {
   send(packet: SendablePacket<"toServer">): void
   nextSequence(sequence?: number): number
+  queryTags?(position: Vec3): Promise<NbtValue>
 }
 
 export interface BlockUseOptions {
-  face?: number
-  hand?: number
+  face?: BlockFace | number
+  hand?: Hand | number
   cursor?: Vec3
   insideBlock?: boolean
   worldBorderHit?: boolean
   sequence?: number
+}
+
+export enum BlockFace {
+  Down = 0,
+  Up = 1,
+  North = 2,
+  South = 3,
+  West = 4,
+  East = 5,
 }
 
 export class Block {
@@ -43,6 +54,12 @@ export class Block {
 
   get properties(): Readonly<Partial<Record<string, string>>> {
     return BlockStates.byId[this.stateId]?.properties ?? {}
+  }
+
+  queryNbt(): Promise<NbtValue> {
+    const connection = this.getConnection()
+    if (!connection.queryTags) throw new Error("block query transport is not configured")
+    return connection.queryTags({ x: this.x, y: this.y, z: this.z })
   }
 
   get attached(): boolean {
@@ -179,8 +196,12 @@ export class World {
     public height = 384,
   ) {}
 
-  setConnection(send: (packet: SendablePacket<"toServer">) => void, nextSequence: (sequence?: number) => number): void {
-    this.connection = { send, nextSequence }
+  setConnection(
+    send: (packet: SendablePacket<"toServer">) => void,
+    nextSequence: (sequence?: number) => number,
+    queryTags?: (position: Vec3) => Promise<NbtValue>,
+  ): void {
+    this.connection = { send, nextSequence, queryTags }
   }
 
   setDimension(minY: number, height: number): void {

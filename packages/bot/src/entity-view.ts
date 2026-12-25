@@ -5,6 +5,7 @@ import {
   type ItemStack,
   type MetadataEntry,
   type Vec3,
+  type NbtValue,
 } from "@dripleaf/protocol"
 import { EntityMetadata } from "./entity-metadata"
 import {
@@ -21,10 +22,16 @@ import { MerchantState, type MerchantOffer, type TradeCheck } from "./trading"
 
 export type EntityId = number
 
+export enum Hand {
+  Mainhand = 0,
+  Offhand = 1,
+}
+
 export class Entity {
   readonly kind: "entity" | "villager" = "entity"
   onGround = false
   actions?: { attack?: (id: number) => void; interact?: (id: number, options: EntityInteractionOptions) => void }
+  queryTags?: (id: number) => Promise<NbtValue>
   player?: PlayerInfo
   food?: number
   saturation?: number
@@ -110,6 +117,10 @@ export class Entity {
     if (!this.actions?.attack) throw new Error("entity attack transport is not configured")
     this.actions.attack(this.id)
   }
+  queryNbt(): Promise<NbtValue> {
+    if (!this.queryTags) throw new Error("entity query transport is not configured")
+    return this.queryTags(this.id)
+  }
   get attached(): boolean {
     return this.actions?.attack !== undefined || this.actions?.interact !== undefined
   }
@@ -128,7 +139,7 @@ export class Entity {
 }
 
 export interface EntityInteractionOptions {
-  hand?: number
+  hand?: Hand | number
   offset?: Vec3
   sneaking?: boolean
 }
@@ -312,6 +323,7 @@ export interface EntityViewStoreOptions {
   entities?: Map<EntityId, Entity | Villager>
   state?: EntityState
   tracking?: EntityTracking
+  queryTags?: (id: number) => Promise<NbtValue>
   interact?: (entityId: number, hand: number, offset?: Vec3, sneaking?: boolean) => void
   attack?: (entityId: number) => void
   bindVillager?: (entity: Villager) => void
@@ -323,6 +335,7 @@ export class EntityViewStore {
   readonly tracking: EntityTracking
   interact?: (entityId: number, hand: number, offset?: Vec3, sneaking?: boolean) => void
   attack?: (entityId: number) => void
+  queryTags?: (id: number) => Promise<NbtValue>
   bindVillager?: (entity: Villager) => void
   private readonly players = new Map<string, PlayerInfo>()
 
@@ -333,7 +346,11 @@ export class EntityViewStore {
     this.interact = options.interact
     this.attack = options.attack
     this.bindVillager = options.bindVillager
-    for (const entity of this.entities.values()) entity.attachState(this.state, this.tracking)
+    this.queryTags = options.queryTags
+    for (const entity of this.entities.values()) {
+      entity.attachState(this.state, this.tracking)
+      entity.queryTags = this.queryTags
+    }
   }
 
   spawn(packet: SpawnPayload): Entity {
@@ -376,6 +393,7 @@ export class EntityViewStore {
         ? (id, options) => this.interact!(id, options.hand ?? 0, options.offset, options.sneaking)
         : undefined,
     }
+    entity.queryTags = this.queryTags
     if (entity instanceof Villager) this.bindVillager?.(entity)
     this.tracking.removeEntity(entity.id)
     if (packet.headPitch !== undefined) this.tracking.rotateHead({ entityId: entity.id, headYaw: packet.headPitch })

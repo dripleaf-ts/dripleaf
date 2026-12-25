@@ -11,7 +11,7 @@ import {
   type MetadataEntry,
 } from "@dripleaf/protocol"
 import { EntityTypes } from "@dripleaf/registry"
-import { EntityViewStore, type SpawnPayload } from "../packages/bot/src/entity-view"
+import { EntityViewStore, Hand, type SpawnPayload } from "../packages/bot/src/entity-view"
 
 const idOf = (name: string) => EntityTypes.byName[name]?.id ?? -1
 const entry = (index: number, value: unknown): MetadataEntry => ({ index, type: 0, value })
@@ -48,6 +48,22 @@ const spawn = (
 }
 
 describe("EntityView basics", () => {
+  test("exports hand wire values", () => {
+    expect(Hand.Offhand).toBe(1)
+  })
+  test("attached entities query NBT through the configured client path", async () => {
+    const expected = { type: "string", value: "cow" } as const
+    const store = new EntityViewStore({ queryTags: async () => expected })
+    const entity = store.entities.get(spawn(store, { type: idOf("cow") }))!
+    expect(await entity.queryNbt()).toBe(expected)
+  })
+
+  test("detached entities reject NBT queries clearly", () => {
+    const store = new EntityViewStore()
+    const entity = store.entities.get(spawn(store, { type: idOf("cow") }))!
+    expect(() => entity.queryNbt()).toThrow("entity query transport is not configured")
+  })
+
   test("supports independently configured entity actions", () => {
     const sent: number[] = []
     const store = new EntityViewStore({ interact: (id) => sent.push(id) })
@@ -303,7 +319,7 @@ test("Bot applies decoded relative movement exactly once in block units", () => 
   })
 
   for (const packet of [spawned, moved, rotated, teleported]) {
-    bot.receive(new Writer().writeVarInt(packet.id).writeBytes(packet.toBuffer()).finish())
+    bot.connection.receiveFrame(new Writer().writeVarInt(packet.id).writeBytes(packet.toBuffer()).finish())
   }
 
   const entity = bot.entities.get(1)
@@ -311,7 +327,7 @@ test("Bot applies decoded relative movement exactly once in block units", () => 
   expect(entity?.position).toEqual({ x: 3, y: 63.75, z: 0.5 })
   expect(entity?.yaw).toBe(135)
   expect(bot.entities.get(1)).toBe(entity)
-  bot.receive(new Writer().writeVarInt(sync.id).writeBytes(sync.toBuffer()).finish())
+  bot.connection.receiveFrame(new Writer().writeVarInt(sync.id).writeBytes(sync.toBuffer()).finish())
   expect(entity?.position).toEqual({ x: 8, y: 70, z: 6 })
   expect(entity?.yaw).toBe(45)
 })
@@ -321,7 +337,7 @@ test("self entity sync and look-at packets move bot physics", () => {
   bot.state = "play"
   bot.entityId = 42
   const send = (packet: { id: number; toBuffer(): Uint8Array }) =>
-    bot.receive(new Writer().writeVarInt(packet.id).writeBytes(packet.toBuffer()).finish())
+    bot.connection.receiveFrame(new Writer().writeVarInt(packet.id).writeBytes(packet.toBuffer()).finish())
 
   send(
     new PlayClientboundEntityPositionSyncPacket({

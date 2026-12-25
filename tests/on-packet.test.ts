@@ -8,7 +8,7 @@ import {
 } from "dripleaf"
 
 function deliver(client: Client, frame: Uint8Array): void {
-  client.receive(frame)
+  client.connection.receiveFrame(frame)
 }
 
 describe("typed packet events", () => {

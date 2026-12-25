@@ -41,6 +41,7 @@ import { Packet } from "@dripleaf/protocol"
 import { ProtocolFlows, type ResourcePackInfo } from "./flows"
 import { ChatSocialState } from "./chat-social"
 import { Connection } from "./connection"
+import { fail, handleEncryption, receiveFrame } from "./internal"
 import type { Plugin } from "./plugins"
 import { dispatchPacket, type RegisteredPacket } from "./dispatch"
 import type {
@@ -322,12 +323,6 @@ export interface ClientEvents {
   recipeBookAdd: PlayClientboundRecipeBookAddPacket["data"]
   recipeBookRemove: PlayClientboundRecipeBookRemovePacket["data"]
   recipeBookSettings: PlayClientboundRecipeBookSettingsPacket["data"]
-  commandSuggestions: {
-    id: number
-    start: number
-    length: number
-    suggestions: { text: string; tooltip: ChatComponent | null }[]
-  }
   time: { gameTime: bigint; clocks: { clockId: number; time: bigint; partialTick: number; rate: number }[] }
   spawnPosition: { dimension: string; location: Vec3; yaw: number; pitch: number }
   packet: RegisteredPacket | RawPacketInfo
@@ -580,10 +575,27 @@ export class Client {
     packetClass: abstract new (...args: never[]) => P,
     handler: (packet: P) => void,
   ): this {
-    const listener = (packet: RegisteredPacket | RawPacketInfo) => {
-      if (packet instanceof packetClass) handler(packet)
-    }
+    const listener = Object.assign(
+      (packet: RegisteredPacket | RawPacketInfo) => {
+        if (packet instanceof packetClass) handler(packet)
+      },
+      { packetClass, packetHandler: handler },
+    )
     return this.on("packet", listener)
+  }
+
+  offPacket<P extends Packet<unknown>>(
+    packetClass: abstract new (...args: never[]) => P,
+    handler: (packet: P) => void,
+  ): this {
+    let removed = false
+    this.events.offMatching("packet", (listener) => {
+      if (removed) return false
+      const tracked = listener as typeof listener & { packetClass?: unknown; packetHandler?: unknown }
+      removed = tracked.packetClass === packetClass && tracked.packetHandler === handler
+      return removed
+    })
+    return this
   }
 
   get plugins(): readonly Plugin<never>[] {
@@ -849,7 +861,7 @@ export class Client {
             nextState: intent,
           }),
         )
-        this.setState("login")
+        this.state = "login"
         this.connection.send(
           new LoginServerboundLoginStartPacket({
             username: this.profile!.username,
@@ -1079,14 +1091,6 @@ export class Client {
     this.connection.send(new PlayServerboundChatCommandPacket({ command: text }))
   }
 
-  private setState(state: State): void {
-    this.state = state
-  }
-
-  receive(frame: Uint8Array): void {
-    this.handlePacket(frame)
-  }
-
   private handlePacket(frame: Uint8Array): void {
     let id = -1
     try {
@@ -1120,6 +1124,10 @@ export class Client {
     }
   }
 
+  [receiveFrame](frame: Uint8Array): void {
+    this.handlePacket(frame)
+  }
+
   sendConfigurationSettings(): void {
     const settings = {
       ...DEFAULT_SETTINGS,
@@ -1144,7 +1152,7 @@ export class Client {
     }
   }
 
-  async handleEncryption(request: {
+  async [handleEncryption](request: {
     serverId: string
     publicKey: Uint8Array
     verifyToken: Uint8Array
@@ -1183,7 +1191,11 @@ export class Client {
     }
   }
 
-  fail(error: Error): void {
+  [fail](error: Error): void {
+    this.fail(error)
+  }
+
+  private fail(error: Error): void {
     this.connectAbortCleanup?.()
     this.connectAbortCleanup = undefined
     this.connectPromise = undefined

@@ -143,7 +143,7 @@ describe("item tags", () => {
     const second = createBot({ host: "localhost" })
     first.state = "play"
     const packet = new PlayClientboundUpdateTagsPacket(itemTags({ name: "minecraft:coals", elements: [id("diamond")] }))
-    first.receive(new Writer().writeVarInt(packet.id).writeBytes(packet.toBuffer()).finish())
+    first.connection.receiveFrame(new Writer().writeVarInt(packet.id).writeBytes(packet.toBuffer()).finish())
 
     expect(first.itemTags.isFuel(id("diamond"))).toBe(true)
     expect(second.itemTags.isFuel(id("diamond"))).toBe(false)
