@@ -60,6 +60,10 @@ describe("chat components", () => {
 
   test("uses fallback when a translation is unavailable", () => {
     expect(chatToPlain({ translate: "no.such.key", fallback: "Hi %s", with: ["there"] })).toBe("Hi there")
+    const component = { translate: "no.such.key", fallback: "%s", with: [9007199254740993n], bold: 1n }
+    expect(chatToSegments(component as unknown as ChatComponent)).toMatchObject([
+      { text: "9007199254740993", style: { bold: true } },
+    ])
     expect(chatToPlain({ translate: "no.such.key", with: ["a", "b"] })).toBe("no.such.key a b")
   })
 

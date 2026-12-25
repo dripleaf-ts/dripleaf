@@ -195,21 +195,28 @@ describe("RegistryData tags", () => {
 
   test("keeps applied and returned entries isolated from registry state", () => {
     const data = new RegistryData()
-    const nested = compound({ name: str("before") }) as Extract<NbtValue, { type: "compound" }>
+    const bytes = Buffer.from([1])
+    const nested = compound({ name: str("before"), bytes: { type: "byteArray", value: bytes } }) as Extract<
+      NbtValue,
+      { type: "compound" }
+    >
     const value = compound({ nested })
     const entries = [{ key: "minecraft:sample", value }]
     data.apply({ id: "minecraft:test", entries })
 
     nested.value.name = str("changed input")
+    bytes[0] = 2
     const returned = data.entries("test")!
     const returnedNested = (returned[0]!.value as Extract<NbtValue, { type: "compound" }>).value.nested as Extract<
       NbtValue,
       { type: "compound" }
     >
     returnedNested.value.name = str("changed output")
+    if (returnedNested.value.bytes.type === "byteArray") returnedNested.value.bytes.value[0] = 3
     const storedNested = (data.byId("test", 0)!.value as Extract<NbtValue, { type: "compound" }>).value
       .nested as Extract<NbtValue, { type: "compound" }>
     expect(storedNested.value.name).toEqual(str("before"))
+    expect(storedNested.value.bytes).toEqual({ type: "byteArray", value: Uint8Array.of(1) })
   })
 
   test("reapplying registry entries invalidates parsed caches", () => {

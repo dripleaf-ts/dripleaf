@@ -433,7 +433,7 @@ function copyNbt(value: NbtValue): NbtValue {
     case "list":
       return { ...value, value: value.value.map(copyNbt) }
     case "byteArray":
-      return { type: "byteArray", value: value.value.slice() }
+      return { type: "byteArray", value: Uint8Array.from(value.value) }
     case "intArray":
       return { type: "intArray", value: [...value.value] }
     case "longArray":

@@ -23,6 +23,7 @@ function styleFields(style: NbtValue | null): Record<string, unknown> {
   for (const key of ["bold", "italic", "underlined", "strikethrough", "obfuscated"] as const) {
     if (typeof raw[key] === "boolean") out[key] = raw[key]
     else if (typeof raw[key] === "number") out[key] = raw[key] !== 0
+    else if (typeof raw[key] === "bigint") out[key] = raw[key] !== 0n
   }
   if (typeof raw.insertion === "string") out.insertion = raw.insertion
   if (typeof raw.font === "string") out.font = raw.font

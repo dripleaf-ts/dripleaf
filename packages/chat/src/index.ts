@@ -79,7 +79,7 @@ function styleOf(component: Record<string, unknown>, inherited: ChatStyle): Chat
   for (const field of ["bold", "italic", "underlined", "strikethrough", "obfuscated"] as const) {
     const value = component[field]
     if (typeof value === "boolean") style[field] = value
-    else if (value === 0 || value === 1) style[field] = value === 1
+    else if (value === 0 || value === 1 || value === 0n || value === 1n) style[field] = value === 1 || value === 1n
   }
   return style
 }
@@ -162,7 +162,7 @@ export function chatToSegments(component: ChatComponent | undefined | null, inhe
   // vanilla sends numeric/boolean translate args (e.g. "filled %s blocks")
   const args = (Array.isArray(component.with) ? component.with : []).map((arg) => {
     const raw: unknown = arg
-    return typeof raw === "number" || typeof raw === "boolean"
+    return typeof raw === "number" || typeof raw === "bigint" || typeof raw === "boolean"
       ? [new ChatSegment(String(raw), style)]
       : chatToSegments(arg, style)
   })
