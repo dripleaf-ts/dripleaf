@@ -294,7 +294,7 @@ export class Bot extends Client {
           gameMode: this.gameMode,
         })
       this.applyDimension(spawn.dimension)
-      if (this.physicsMode === "automatic") this.startPhysics()
+      if (this.physicsMode !== "manual") this.startPhysics()
     })
 
     this.on("respawn", () => {
@@ -727,7 +727,7 @@ export class Bot extends Client {
     })
     this.on("configurationStart", () => this.stopPhysics())
     this.on("configurationEnd", () => {
-      if (this.physicsMode === "automatic") this.startPhysics()
+      if (this.physicsMode !== "manual") this.startPhysics()
     })
   }
 

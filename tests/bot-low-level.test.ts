@@ -121,10 +121,16 @@ describe("low level bot actions", () => {
     expect(bot.physicsMode).toBe("automatic")
   })
 
-  test("disabled physics keeps protocol ticks without advancing local state", () => {
+  test("disabled physics starts protocol ticks without advancing local state", async () => {
     const bot = createBot({ host: "localhost", auth: new OfflineAuth("LowLevel"), physics: "disabled" })
-    const sent: string[] = []
-    bot.connection.send = (packet) => sent.push(packet.name)
+    bot.spawned = true
+    bot.socket = { destroyed: false } as NonNullable<typeof bot.socket>
+    bot.world.isLoadedAt = () => true
+    const tick = new Promise<void>((resolve) => {
+      bot.connection.send = (packet) => {
+        if (packet.name === "client_tick_end") resolve()
+      }
+    })
     bot.events.emit("position", {
       x: 0,
       y: 64,
@@ -137,9 +143,13 @@ describe("low level bot actions", () => {
       flags: 0,
       teleportId: 0,
     })
-    bot.startPhysics()
-    expect(bot.physics.position).toEqual({ x: 0, y: 64, z: 0 })
-    bot.stopPhysics()
+    bot.events.emit("configurationEnd", undefined)
+    try {
+      await tick
+      expect(bot.physics.position).toEqual({ x: 0, y: 64, z: 0 })
+    } finally {
+      bot.stopPhysics()
+    }
   })
 
   test("wandering traders expose open with precise interaction options", () => {
