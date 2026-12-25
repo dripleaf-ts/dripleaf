@@ -21,7 +21,7 @@ export * from "./commands"
 export * from "./entity-extras"
 export * from "./world-events"
 export * from "./entity-metadata"
-export * from "./entity-view"
+
 export * from "./block-prediction"
 export * from "./local"
 export * from "./raycast"

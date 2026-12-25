@@ -14,7 +14,7 @@ import { Scoreboard, Statistics } from "./scoreboard"
 import { Advancements } from "./advancements"
 import { WorldEnvironment } from "./world-extra"
 import { WorldEvents } from "./world-events"
-import { EntityViewStore, Villager } from "./entity-view"
+import { EntityViewStore, Entity, Villager } from "./entity-view"
 import { BlockPrediction } from "./block-prediction"
 import { defaultItemTags, ItemTags, applyUpdateTags } from "./item-tags"
 import { RecipeBook } from "./recipes"
@@ -84,6 +84,7 @@ export interface BotOptions extends Omit<ClientOptions, "plugins"> {
 }
 
 export { Entity, Villager } from "./entity-view"
+export type { EntityId } from "./entity-view"
 
 export class Inventory {
   slots = Array<ItemStack | null>(PLAYER_WINDOW_SLOTS).fill(null)
@@ -117,10 +118,13 @@ export class Bot extends Client {
   private suggestionId = 1
   readonly controls: Controls = defaultControls()
   readonly inventory = new Inventory()
-  readonly entityViews = new EntityViewStore()
-  readonly entities = this.entityViews.entities
-  readonly entityState = this.entityViews.state
-  readonly entityTracking = this.entityViews.tracking
+  private readonly entityStore = new EntityViewStore()
+  readonly entities = this.entityStore.entities
+  get player(): Entity | undefined {
+    return this.entityId === undefined ? undefined : this.entities.get(this.entityId)
+  }
+  readonly entityState = this.entityStore.state
+  readonly entityTracking = this.entityStore.tracking
   readonly blockPrediction: BlockPrediction
   readonly itemTags = new ItemTags()
   readonly recipeBook: RecipeBook
@@ -151,7 +155,7 @@ export class Bot extends Client {
   constructor(options: BotOptions) {
     const { physics: _physics, autoPhysics: _autoPhysics, plugins, ...clientOptions } = options
     super(clientOptions)
-    this.entityViews.interact = (entityId, hand, offset, sneaking) => {
+    this.entityStore.interact = (entityId, hand, offset, sneaking) => {
       this.connection.send(
         new PlayServerboundInteractPacket({
           entityId,
@@ -161,7 +165,7 @@ export class Bot extends Client {
         }),
       )
     }
-    this.entityViews.attack = (entityId) => {
+    this.entityStore.attack = (entityId) => {
       this.connection.send(new PlayServerboundAttackPacket({ entityId }))
       registerAttack(this.combat)
     }
@@ -174,7 +178,7 @@ export class Bot extends Client {
     this.blockPrediction = BlockPrediction.forWorld(this.world)
     this.recipeBook = new RecipeBook(this, this.itemTags)
     this.merchantState = new MerchantState(this)
-    this.entityViews.bindVillager = (villager) =>
+    this.entityStore.bindVillager = (villager) =>
       villager.attachTrading(this.merchantState, (v) => {
         this.pendingVillager = v
       })
@@ -201,7 +205,7 @@ export class Bot extends Client {
     this.pendingWindowSlots.clear()
     this.vehicleState = null
     this.openContainer = undefined
-    this.entityViews.clearEntities()
+    this.entityStore.clearEntities()
     this.worldEvents.reset()
     this.blockPrediction.clear()
     this.world.clear()
@@ -217,7 +221,7 @@ export class Bot extends Client {
     this.stopPhysics()
     this.resetWorld()
     this.itemCooldowns.clear()
-    this.entityViews.clearPlayers()
+    this.entityStore.clearPlayers()
     this.itemTags.clear()
     this.scoreboard.reset()
     this.statistics.reset()
@@ -250,6 +254,13 @@ export class Bot extends Client {
 
     this.on("spawn", (spawn) => {
       this.positionKnown = false
+      if (this.player)
+        Object.assign(this.player, {
+          health: this.health,
+          food: this.food,
+          saturation: this.saturation,
+          gameMode: this.gameMode,
+        })
       this.applyDimension(spawn.dimension)
       if (this.autoPhysics) this.startPhysics()
     })
@@ -261,6 +272,13 @@ export class Bot extends Client {
 
     this.on("position", (position) => {
       this.positionKnown = true
+      if (this.player)
+        Object.assign(this.player, {
+          position: { x: position.x, y: position.y, z: position.z },
+          yaw: position.yaw,
+          pitch: position.pitch,
+          velocity: { x: position.dx, y: position.dy, z: position.dz },
+        })
       this.physics.teleport({ x: position.x, y: position.y, z: position.z })
       this.physics.yaw = position.yaw
       this.physics.pitch = position.pitch
@@ -376,17 +394,26 @@ export class Bot extends Client {
       this.inventory.selectedSlot = packet.slot
     })
 
-    this.on("spawnEntity", (packet) => this.entityViews.spawn(packet))
-    this.on("entityDestroy", (packet) => this.entityViews.despawn(packet))
+    this.on("spawnEntity", (packet) => {
+      const entity = this.entityStore.spawn(packet)
+      if (entity.id === this.entityId)
+        Object.assign(entity, {
+          health: this.health,
+          food: this.food,
+          saturation: this.saturation,
+          gameMode: this.gameMode,
+        })
+    })
+    this.on("entityDestroy", (packet) => this.entityStore.despawn(packet))
     this.on("entityMove", (packet) => {
-      this.entityViews.moveBy(packet)
+      this.entityStore.moveBy(packet)
       if (packet.entityId === this.entityId) {
         const p = this.physics.position
         this.applySelfPosition({ x: p.x + packet.dx, y: p.y + packet.dy, z: p.z + packet.dz }, packet.yaw, packet.pitch)
       }
     })
     this.on("entityTeleport", (packet) => {
-      this.entityViews.teleport(packet)
+      this.entityStore.teleport(packet)
       if (packet.entityId === this.entityId) {
         const flags = packet.flags ?? 0
         const base = this.physics.position
@@ -409,17 +436,17 @@ export class Bot extends Client {
       }
     })
     this.on("entityVelocity", (packet) => {
-      this.entityViews.velocity(packet)
+      this.entityStore.velocity(packet)
       if (packet.entityId === this.entityId) {
         this.velocity = { ...packet.velocity }
         this.physics.velocity = { ...packet.velocity }
       }
     })
-    this.on("entityMetadata", (packet) => this.entityViews.updateMetadata(packet))
-    this.on("playerInfo", (packet) => this.entityViews.updatePlayerInfo(packet))
-    this.on("playerRemove", (packet) => this.entityViews.removePlayers(packet))
-    this.on("passengers", (packet) => this.entityViews.setPassengers(packet))
-    this.on("entityLink", (packet) => this.entityViews.setEntityLink(packet))
+    this.on("entityMetadata", (packet) => this.entityStore.updateMetadata(packet))
+    this.on("playerInfo", (packet) => this.entityStore.updatePlayerInfo(packet))
+    this.on("playerRemove", (packet) => this.entityStore.removePlayers(packet))
+    this.on("passengers", (packet) => this.entityStore.setPassengers(packet))
+    this.on("entityLink", (packet) => this.entityStore.setEntityLink(packet))
     this.on("entityPositionSync", (packet) => {
       if (!this.entityTracking.positionSync(packet)) return
       const position = this.entityTracking.positionSyncOf(packet.entityId)?.latest
@@ -427,10 +454,10 @@ export class Bot extends Client {
         this.applySelfPosition(position, packet.yaw, packet.pitch)
       }
       if (position) {
-        this.entityViews.teleport({ entityId: packet.entityId, ...position, yaw: packet.yaw, pitch: packet.pitch })
+        this.entityStore.teleport({ entityId: packet.entityId, ...position, yaw: packet.yaw, pitch: packet.pitch })
       } else {
         // rotation-only sync (no position/steps): still apply the angles
-        this.entityViews.moveBy({
+        this.entityStore.moveBy({
           entityId: packet.entityId,
           dx: 0,
           dy: 0,
@@ -464,9 +491,9 @@ export class Bot extends Client {
       this.physics.yaw = yaw
       this.physics.pitch = pitch
       if (this.entityId !== undefined)
-        this.entityViews.moveBy({ entityId: this.entityId, dx: 0, dy: 0, dz: 0, yaw, pitch })
+        this.entityStore.moveBy({ entityId: this.entityId, dx: 0, dy: 0, dz: 0, yaw, pitch })
     })
-    this.on("rotateHead", (packet) => this.entityViews.rotateHead(packet))
+    this.on("rotateHead", (packet) => this.entityStore.rotateHead(packet))
     this.on("animate", (packet) => this.entityTracking.animate(packet))
     this.on("entityEvent", (packet) => this.entityTracking.entityEvent(packet))
     this.on("itemPickup", (packet) => this.entityTracking.takeItemEntity(packet))
@@ -496,6 +523,13 @@ export class Bot extends Client {
     })
     this.on("health", (health) => {
       this.dead = health.health <= 0
+      if (this.player) Object.assign(this.player, health)
+    })
+    this.on("gameState", () => {
+      if (this.player) this.player.gameMode = this.gameMode
+    })
+    this.on("playerInfo", () => {
+      if (this.player) this.player.gameMode = this.gameMode
     })
     this.on("scoreboardObjective", (packet) => this.scoreboard.setObjective(packet))
     this.on("scoreboardScore", (packet) => this.scoreboard.setScore(packet))
@@ -540,7 +574,7 @@ export class Bot extends Client {
     this.on("minecartMove", (packet) => {
       const step = packet.steps.at(-1)
       if (!step) return
-      this.entityViews.teleport({
+      this.entityStore.teleport({
         entityId: packet.entityId,
         ...step.position,
         yaw: (step.yaw * 360) / 256,
@@ -602,7 +636,7 @@ export class Bot extends Client {
     this.on("advancements", (packet) => this.advancements.handleUpdate(packet))
     this.on("advancementTab", (packet) => this.advancements.handleTab(packet))
     this.on("attributes", (packet) => {
-      this.entityViews.updateAttributes(packet)
+      this.entityStore.updateAttributes(packet)
       if (packet.entityId === this.entityId) {
         for (const snapshot of packet.values) {
           const name =
@@ -630,9 +664,9 @@ export class Bot extends Client {
         }
       }
     })
-    this.on("mobEffect", (packet) => this.entityViews.updateEffect(packet))
-    this.on("removeMobEffect", (packet) => this.entityViews.removeEffect(packet))
-    this.on("equipment", (packet) => this.entityViews.setEquipment(packet))
+    this.on("mobEffect", (packet) => this.entityStore.updateEffect(packet))
+    this.on("removeMobEffect", (packet) => this.entityStore.removeEffect(packet))
+    this.on("equipment", (packet) => this.entityStore.setEquipment(packet))
     this.on("blockEntityData", (packet) => this.world.setBlockEntity(packet))
     this.on("chunksBiomes", (packet) => this.world.applyChunkBiomes(packet))
     this.on("updateLight", (packet) => {
@@ -654,6 +688,7 @@ export class Bot extends Client {
     this.on("kick", () => this.stopPhysics())
     this.on("end", () => {
       this.stopPhysics()
+      this.entityStore.clearEntities()
       for (const reject of this.pendingSuggestionRejects.values()) reject(new Error("connection closed"))
       this.pendingSuggestions.clear()
       this.pendingSuggestionRejects.clear()
@@ -715,7 +750,7 @@ export class Bot extends Client {
   // desync us from the vehicle and snap back on dismount
   private tickVehicle(): boolean {
     if (!this.physicsEnabled || !this.positionKnown || this.entityId === undefined) return false
-    const vehicleId = this.entityViews.tracking.vehicleOfEntity(this.entityId)
+    const vehicleId = this.entityStore.tracking.vehicleOfEntity(this.entityId)
     if (vehicleId === undefined) {
       this.vehicleState = null
       this.horseJumpCharge = 0
