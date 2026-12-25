@@ -40,7 +40,7 @@ import { Emitter } from "./events"
 import { ProtocolFlows, type ResourcePackInfo } from "./flows"
 import { ChatSocialState } from "./chat-social"
 import { Connection } from "./connection"
-import { PluginLoadError, type LoadedPlugin, type Plugin } from "./plugins"
+import type { Plugin } from "./plugins"
 import { dispatchPacket, type RegisteredPacket } from "./dispatch"
 import type {
   PlayClientboundAnimatePacket,
@@ -455,9 +455,7 @@ export class Client {
   connectPromise?: Promise<AuthProfile>
 
   connectTimer?: ReturnType<typeof setTimeout>
-  private loadedPlugins: LoadedPlugin[] = []
-  private functionPluginIds = new WeakMap<object, string>()
-  private pluginCounter = 0
+  private readonly loadedPlugins = new Map<Plugin<never>, (() => void) | undefined>()
   private loadingCleanups: Array<() => void> | null = null
   private readonly pendingTagQueries = new Map<
     number,
@@ -512,10 +510,13 @@ export class Client {
   }
 
   on<K extends keyof ClientEvents>(event: K, listener: (value: ClientEvents[K]) => void): this {
+    const before = this.loadingCleanups && this.events.listenerCount(event)
     this.events.on(event, listener)
     // while a plugin setup is running, remember the registration so a
     // throwing setup can be rolled back instead of leaking listeners
-    this.loadingCleanups?.push(() => this.off(event, listener))
+    if (this.loadingCleanups && before !== this.events.listenerCount(event)) {
+      this.loadingCleanups.push(() => this.off(event, listener))
+    }
     return this
   }
 
@@ -537,101 +538,56 @@ export class Client {
   // no waitFor/onPacket helpers by design: subscribe with on()/once() and
   // decode packet instances from the "packet" event yourself if needed
 
-  get plugins(): readonly LoadedPlugin[] {
-    return this.loadedPlugins
+  get plugins(): readonly Plugin<never>[] {
+    return [...this.loadedPlugins.keys()]
   }
 
-  use<T extends Client>(this: T, plugin: Plugin<T>): T
-  use<T extends Client>(this: T, plugins: readonly Plugin<T>[]): T
   use<T extends Client>(this: T, plugin: Plugin<T> | readonly Plugin<T>[]): T {
-    const list = Array.isArray(plugin) ? plugin : [plugin]
-    const loaded: string[] = []
+    const list = typeof plugin === "function" ? [plugin] : plugin
+    const loaded: Plugin<T>[] = []
     try {
-      for (const entry of list) loaded.push(this.registerPlugin(entry).id)
+      for (const entry of list) {
+        this.registerPlugin(entry)
+        loaded.push(entry)
+      }
     } catch (error) {
-      for (const id of loaded) this.unloadPlugin(id)
+      for (const entry of loaded.reverse()) this.unloadPlugin(entry)
       throw error
     }
-    return this as T
+    return this
   }
 
-  registerPlugin<T extends Client>(this: T, plugin: Plugin<T>): LoadedPlugin {
-    const isFunction = typeof plugin === "function"
-    if (isFunction && this.functionPluginIds.has(plugin as object))
-      throw new Error(`plugin "${this.functionPluginIds.get(plugin as object)}" is already loaded`)
-    const id = isFunction ? plugin.name || `plugin-${++this.pluginCounter}` : plugin.id
-    if (this.loadedPlugins.some((entry) => entry.id === id)) throw new Error(`plugin "${id}" is already loaded`)
-    const name = isFunction ? plugin.name || id : (plugin.name ?? id)
-    const setup = isFunction ? plugin : plugin.setup
-    // claim the id before setup runs so reentrant self-loads are duplicates
-    if (isFunction) this.functionPluginIds.set(plugin, id)
-    let cleanup: (() => void) | undefined
+  private registerPlugin<T extends Client>(this: T, plugin: Plugin<T>): void {
+    if (this.loadedPlugins.has(plugin)) throw new Error("plugin is already loaded")
+    this.loadedPlugins.set(plugin, undefined)
     const previousLoadingCleanups = this.loadingCleanups
     const tracked: Array<() => void> = []
     this.loadingCleanups = tracked
     try {
-      cleanup = setup(this) ?? undefined
+      const cleanup = plugin(this)
+      this.loadedPlugins.set(plugin, () => {
+        for (const removeListener of tracked.reverse()) removeListener()
+        if (typeof cleanup === "function") cleanup()
+      })
     } catch (error) {
-      for (const rollback of tracked.reverse()) {
-        try {
-          rollback()
-        } catch {}
-      }
-      if (isFunction) this.functionPluginIds.delete(plugin)
-      throw new PluginLoadError({ pluginId: id, cause: error })
+      this.loadedPlugins.delete(plugin)
+      for (const removeListener of tracked.reverse()) removeListener()
+      throw error
     } finally {
       this.loadingCleanups = previousLoadingCleanups
     }
-    const loaded: LoadedPlugin = {
-      id,
-      name,
-      version: isFunction ? undefined : plugin.version,
-      description: isFunction ? undefined : plugin.description,
-      cleanup: () => {
-        const failures: unknown[] = []
-        for (const dispose of [cleanup, isFunction ? undefined : plugin.dispose]) {
-          if (!dispose) continue
-          try {
-            dispose()
-          } catch (error) {
-            failures.push(error)
-          }
-        }
-        if (failures.length === 1) this.handleListenerError(failures[0], "pluginCleanup")
-        else if (failures.length > 1)
-          this.handleListenerError(new AggregateError(failures, `cleanup for plugin "${id}" failed`), "pluginCleanup")
-      },
-    }
-    if (isFunction) this.functionPluginIds.set(plugin, id)
-    this.loadedPlugins.push(loaded)
-    return loaded
   }
 
-  unloadPlugin<T extends Client>(this: T, target: string | Plugin<T> | LoadedPlugin): boolean {
-    const id =
-      typeof target === "string"
-        ? target
-        : typeof target === "function"
-          ? this.functionPluginIds.get(target)
-          : "id" in target
-            ? target.id
-            : undefined
-    if (!id) return false
-    const index = this.loadedPlugins.findIndex((entry) => entry.id === id)
-    if (index === -1) return false
-    const [plugin] = this.loadedPlugins.splice(index, 1)
-    if (typeof target === "function") this.functionPluginIds.delete(target)
+  unloadPlugin(plugin: Plugin<never>): boolean {
+    const cleanup = this.loadedPlugins.get(plugin)
+    if (!cleanup) return false
+    this.loadedPlugins.delete(plugin)
     try {
-      plugin?.cleanup?.()
+      cleanup()
     } catch (error) {
       this.handleListenerError(error, "pluginCleanup")
     }
     return true
-  }
-
-  listen<K extends keyof ClientEvents>(event: K, listener: (value: ClientEvents[K]) => void): () => void {
-    this.on(event, listener)
-    return () => this.off(event, listener)
   }
 
   private handleListenerError(error: unknown, event: string): void {
@@ -1208,8 +1164,8 @@ export class Client {
     // intentional replacements for the next connection and survive
     const plugins = [...this.loadedPlugins].reverse()
     this.events.emit("end", end)
-    for (const plugin of plugins) {
-      if (this.loadedPlugins.includes(plugin)) this.unloadPlugin(plugin.id)
+    for (const [plugin, cleanup] of plugins) {
+      if (cleanup && this.loadedPlugins.get(plugin) === cleanup) this.unloadPlugin(plugin)
     }
   }
 

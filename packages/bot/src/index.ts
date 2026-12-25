@@ -1,6 +1,3 @@
-import { definePlugin } from "@dripleaf/client"
-import type { Bot } from "./bot"
-
 export * from "@dripleaf/protocol"
 export * from "@dripleaf/auth"
 export * from "@dripleaf/client"
@@ -30,5 +27,3 @@ export * from "./local"
 export * from "./raycast"
 export * from "./item-tags"
 export * from "./ride"
-
-export const defineBotPlugin = definePlugin<Bot>

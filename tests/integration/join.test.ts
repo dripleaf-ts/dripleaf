@@ -39,8 +39,7 @@ describe.skipIf(!enabled)("real server", () => {
         const stone = Items.byName["stone"]?.id
         if (stone === undefined) throw new Error("stone item is missing")
         const given = new Promise<void>((resolve, reject) => {
-          const stops: (() => void)[] = []
-          const cleanup = () => stops.forEach((stop) => stop())
+          const cleanup = () => bot.off("playerInventory", check).off("slot", check).off("inventory", check)
           const timer = setTimeout(() => {
             cleanup()
             reject(new Error("timed out waiting for given item"))
@@ -52,7 +51,7 @@ describe.skipIf(!enabled)("real server", () => {
             cleanup()
             resolve()
           }
-          stops.push(bot.listen("playerInventory", check), bot.listen("slot", check), bot.listen("inventory", check))
+          bot.on("playerInventory", check).on("slot", check).on("inventory", check)
         })
         bot.chat("/item replace entity @s hotbar.0 with minecraft:stone 3")
         await given
