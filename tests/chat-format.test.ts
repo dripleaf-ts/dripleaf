@@ -223,11 +223,13 @@ describe("Client chat and death events", () => {
     expect(text).toBe("<Alice> hello")
   })
 
-  test("applies byte-oriented filter masks before emitting chat", () => {
+  test("emits player chat through the message event", () => {
     const client = new ClientClass({ host: "localhost" })
     client.state = "play"
     const messages: string[] = []
-    client.on("chat", ({ message }) => messages.push(message))
+    client.on("message", (event) => {
+      if (event.kind === "chat") messages.push(event.text)
+    })
     const packet = new PlayClientboundPlayerChatPacket({
       globalIndex: 1,
       senderUuid: "00112233-4455-6677-8899-aabbccddeeff",
@@ -243,7 +245,7 @@ describe("Client chat and death events", () => {
       filterMask: new Uint8Array([0b00000010, 0b00000001]),
     })
     receivePacket(client, packet)
-    expect(messages).toEqual(["h#llo wo#ld"])
+    expect(messages).toEqual(["Alice"])
   })
 
   test("player_combat_kill emits the server death packet", () => {

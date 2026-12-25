@@ -50,13 +50,10 @@ import { PlayServerboundPunchPacket } from "@dripleaf/protocol"
 import { PlayServerboundPlayerCommandPacket } from "@dripleaf/protocol"
 import { PlayServerboundPlayerAbilitiesPacket } from "@dripleaf/protocol"
 import { PlayServerboundContainerButtonClickPacket } from "@dripleaf/protocol"
-import { PlayServerboundRenameItemPacket } from "@dripleaf/protocol"
 import { PlayServerboundEditBookPacket } from "@dripleaf/protocol"
 import { PlayServerboundBundleItemSelectedPacket } from "@dripleaf/protocol"
 import { PlayServerboundPickItemFromBlockPacket } from "@dripleaf/protocol"
 import { PlayServerboundPickItemFromEntityPacket } from "@dripleaf/protocol"
-import { PlayServerboundSignUpdatePacket } from "@dripleaf/protocol"
-import { PlayServerboundSetBeaconPacket } from "@dripleaf/protocol"
 import { PlayServerboundSpectatorActionPacket } from "@dripleaf/protocol"
 import { PlayServerboundTeleportToEntityPacket } from "@dripleaf/protocol"
 import { EntityTypes, PlayServerboundPaddleBoatPacket } from "@dripleaf/protocol"
@@ -1062,10 +1059,6 @@ export class Bot extends Client {
     this.connection.send(new PlayServerboundContainerButtonClickPacket({ containerId, buttonId }))
   }
 
-  renameItem(name: string): void {
-    this.connection.send(new PlayServerboundRenameItemPacket({ name }))
-  }
-
   editBook(pages: string[], title: string | null, slot: number): void {
     this.connection.send(new PlayServerboundEditBookPacket({ slot, pages, title }))
   }
@@ -1080,18 +1073,6 @@ export class Bot extends Client {
 
   pickEntity(entityId: number, includeData = false): void {
     this.connection.send(new PlayServerboundPickItemFromEntityPacket({ entityId, includeData }))
-  }
-
-  updateSign(position: Vec3, lines: readonly string[], slot = 0): void {
-    const padded = [...lines.slice(0, 4)]
-    while (padded.length < 4) padded.push("")
-    // editor slots (0=front, 1=back, as in openSignEditor) invert on the wire
-    this.connection.send(new PlayServerboundSignUpdatePacket({ position, lines: padded, slot: slot === 0 ? 1 : 0 }))
-  }
-
-  setBeaconEffect(primary: number | null, secondary: number | null = null): void {
-    // plain mob-effect registry ids on the wire (0 = speed); null = absent
-    this.connection.send(new PlayServerboundSetBeaconPacket({ primary, secondary }))
   }
 
   spectate(entityId: number | null): void {

@@ -264,7 +264,7 @@ describe("LocalClient chunks and block entities", () => {
     expect(client.world.blockAt(0, 0, 0)?.stateId).toBe(STONE)
 
     client.unloadChunk(0, 0)
-    expect(client.world.blockAt(0, 0, 0)).toBeNull()
+    expect(client.world.blockAt(0, 0, 0)).toBeUndefined()
     expect(client.getBlockEntity(1, 2, 3)).toBeNull()
   })
 })

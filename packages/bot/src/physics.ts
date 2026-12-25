@@ -79,7 +79,7 @@ const HORIZONTAL: readonly (readonly [number, number])[] = [
   [0, -1],
 ]
 
-function blocksMotion(block: Block | null): boolean {
+function blocksMotion(block: Block | null | undefined): boolean {
   if (!block) return false
   const name = baseName(block.name)
   if (AIR_BLOCKS.has(name) || name === "cobweb" || name === "bamboo_sapling") return false
@@ -99,7 +99,7 @@ function isFaceSturdy(block: Block, dx: number, dz: number): boolean {
   return false
 }
 
-function isOpenTrapdoorLadder(block: Block, below: Block | null): boolean {
+function isOpenTrapdoorLadder(block: Block, below: Block | null | undefined): boolean {
   if (!baseName(block.name).endsWith("_trapdoor")) return false
   if (block.properties.open !== "true") return false
   if (!below || baseName(below.name) !== "ladder") return false
@@ -698,7 +698,7 @@ export class Physics {
       Math.floor(this.position.y) + 1,
       Math.floor(this.position.z),
     )
-    const aboveEmpty = above !== null && AIR_BLOCKS.has(baseName(above.name))
+    const aboveEmpty = above !== undefined && AIR_BLOCKS.has(baseName(above.name))
 
     if (aboveEmpty) {
       this.velocity.y = this.bubbleDrag ? Math.max(-0.9, this.velocity.y - 0.03) : Math.min(1.8, this.velocity.y + 0.1)

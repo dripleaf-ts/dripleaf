@@ -772,7 +772,7 @@ export function applyBoatBubbleColumn(boat: Boat, world: World): boolean {
   if (!block || baseName(block.name) !== "bubble_column") return false
 
   const above = world.blockAt(Math.floor(boat.position.x), Math.floor(boat.position.y) + 1, Math.floor(boat.position.z))
-  const covered = above !== null && !isAir(above.name)
+  const covered = above !== undefined && !isAir(above.name)
   const down = block.properties.drag === "true"
 
   if (down) {
