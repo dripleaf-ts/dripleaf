@@ -61,7 +61,6 @@ Subscribe with `bot.on(event, listener)` or `bot.once(event, listener)`. `bot.of
 | `blockChange` / `multiBlockChange`                                                           | `{ position, stateId }` / section update              | Block(s) changed                                                                 |
 | `blockChangedAck`                                                                            | `{ sequence }`                                        | Server acked a block prediction                                                  |
 | `message`                                                                                    | `{ text, component, kind, senderName?, senderUuid? }` | Any chat line; `kind` is `chat`/`system`/`actionbar`                             |
-| `chat`                                                                                       | `{ username, message }`                               | Player chat (mineflayer-style)                                                   |
 | `chatSessionReady`                                                                           | `{ sessionId }`                                       | Server accepted our signed-chat session; safe to send signed chat                |
 | `playerInfo` / `playerRemove`                                                                | player update / `{ players }`                         | Tab list changes                                                                 |
 | `health`                                                                                     | `{ health, food, saturation }`                        | Vitals changed                                                                   |
@@ -166,6 +165,8 @@ The `packet` event emits decoded packet _instances_ for known packets (raw info 
 ## Chat and commands
 
 - `bot.chat(message)` — sends chat, or a command when it starts with `/`. Signed automatically when a chat session is ready (unsigned before that, without consuming the chain).
+- `client.waitFor(event, { predicate, timeout, signal })` — waits for a matching event (30-second default); rejects on timeout, abort, predicate error, or disconnect.
+- `client.onPacket(PacketClass, handler)` — handles only decoded packets of that class; the raw `packet` event remains available.
 - `bot.signChatMessage(message)` — low-level: returns the signed fields without sending (consumes a chain index — prefer `chat()`).
 - `bot.refreshChatSession()` — force-refresh the managed chat certificate.
 - `bot.enableChatSigning(session?)` — take manual control of chat signing with your own `ChatSession`.

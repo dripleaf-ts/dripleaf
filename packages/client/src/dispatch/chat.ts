@@ -83,7 +83,6 @@ export const chatHandlers = {
       senderUuid: chat.senderUuid,
       senderName,
     })
-    client.events.emit("chat", { username: senderName, message })
   },
   disguised_chat: (client, chat) => {
     const component = formatPlayerChat({
@@ -104,7 +103,6 @@ export const chatHandlers = {
       kind: "chat",
       senderName: chatToPlain(chat.senderName),
     })
-    client.events.emit("chat", { username: chatToPlain(chat.senderName), message: chatToPlain(chat.message) })
   },
   delete_chat: (client, chat) => {
     // non-zero packed ids are signature-cache indexes, not global indexes
