@@ -91,6 +91,28 @@ export class Inventory {
   stateIds = new Map<number, number>()
   data = new Map<number, Map<number, number>>()
 
+  get hotbar(): readonly (ItemStack | null)[] {
+    return Array.from({ length: 9 }, (_, i) => this.slots[36 + i] ?? null)
+  }
+
+  get armor(): Readonly<{
+    boots: ItemStack | null
+    leggings: ItemStack | null
+    chestplate: ItemStack | null
+    helmet: ItemStack | null
+  }> {
+    return {
+      boots: this.slots[8] ?? null,
+      leggings: this.slots[7] ?? null,
+      chestplate: this.slots[6] ?? null,
+      helmet: this.slots[5] ?? null,
+    }
+  }
+
+  get offhand(): ItemStack | null {
+    return this.slots[45] ?? null
+  }
+
   constructor(private readonly bot: Bot) {}
 
   get held(): { item: NonNullable<(typeof Items.byId)[number]>; stack: ItemStack } | undefined {
@@ -176,6 +198,15 @@ export class Bot extends Client {
   private tickTimer?: ReturnType<typeof setInterval>
   private positionKnown = false
   private readonly pendingWindowSlots = new Map<number, Map<number, ItemStack | null>>()
+  private windowView?: {
+    active: NonNullable<Client["openContainer"]>
+    view: {
+      readonly containerId: number
+      readonly menuType?: number
+      click(slot: number, mode: ClickMode, options?: ClickOptions): ClickValue
+      close(): void
+    }
+  }
   private vehicleState: Vehicle | null = null
   private movementSpeedAttribute: number | null = null
   private effectModifierKey = ""
@@ -304,6 +335,11 @@ export class Bot extends Client {
       this.applyDimension(this.dimension)
     })
 
+    this.on("openScreen", (screen) => {
+      this.openContainer = screen
+      this.windowView = undefined
+    })
+
     this.on("position", (position) => {
       this.positionKnown = true
       this.physics.teleport({ x: position.x, y: position.y, z: position.z })
@@ -412,6 +448,13 @@ export class Bot extends Client {
       this.inventory.windows.delete(packet.containerId)
       this.inventory.stateIds.delete(packet.containerId)
       this.inventory.data.delete(packet.containerId)
+      if (this.openContainer?.containerId === packet.containerId) this.windowView = undefined
+      if (this.openContainer?.containerId === packet.containerId) this.openContainer = undefined
+    })
+
+    this.on("end", () => {
+      this.windowView = undefined
+      this.openContainer = undefined
     })
 
     this.on("cursorItem", (packet) => {
@@ -588,6 +631,7 @@ export class Bot extends Client {
       this.activeVillager = this.pendingVillager = null
       this.mountScreenEntityId = packet.entityId
       this.openContainer = { containerId: packet.containerId, menuType: -3, title: "" }
+      this.windowView = undefined
     })
     this.on("setCamera", (packet) => {
       this.cameraEntityId = packet.cameraId
@@ -757,19 +801,23 @@ export class Bot extends Client {
     | undefined {
     const active = this.openContainer
     if (!active) return undefined
-    return {
+    if (this.windowView?.active === active) return this.windowView.view
+    const view = {
       containerId: active.containerId,
       menuType: active.menuType,
-      click: (slot, mode, options) => {
-        if (this.openContainer !== active) throw new Error("window is no longer active")
+      click: (slot: number, mode: ClickMode, options?: ClickOptions) => {
+        if (this.openContainer !== active || this.windowView !== thisView) throw new Error("window is no longer active")
         return clickWindow(this, slot, mode, options, active.containerId)
       },
       close: () => {
-        if (this.openContainer !== active) return
+        if (this.openContainer !== active || this.windowView !== thisView) return
         close(this, active.containerId)
         this.clearMerchantWindow(active.containerId)
       },
     }
+    const thisView = { active, view }
+    this.windowView = thisView
+    return view
   }
 
   startPhysics(): void {
