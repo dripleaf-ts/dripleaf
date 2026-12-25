@@ -319,7 +319,7 @@ test("Bot applies decoded relative movement exactly once in block units", () => 
   })
 
   for (const packet of [spawned, moved, rotated, teleported]) {
-    bot.receive(new Writer().writeVarInt(packet.id).writeBytes(packet.toBuffer()).finish())
+    bot.connection.receiveFrame(new Writer().writeVarInt(packet.id).writeBytes(packet.toBuffer()).finish())
   }
 
   const entity = bot.entities.get(1)
@@ -327,7 +327,7 @@ test("Bot applies decoded relative movement exactly once in block units", () => 
   expect(entity?.position).toEqual({ x: 3, y: 63.75, z: 0.5 })
   expect(entity?.yaw).toBe(135)
   expect(bot.entities.get(1)).toBe(entity)
-  bot.receive(new Writer().writeVarInt(sync.id).writeBytes(sync.toBuffer()).finish())
+  bot.connection.receiveFrame(new Writer().writeVarInt(sync.id).writeBytes(sync.toBuffer()).finish())
   expect(entity?.position).toEqual({ x: 8, y: 70, z: 6 })
   expect(entity?.yaw).toBe(45)
 })
@@ -337,7 +337,7 @@ test("self entity sync and look-at packets move bot physics", () => {
   bot.state = "play"
   bot.entityId = 42
   const send = (packet: { id: number; toBuffer(): Uint8Array }) =>
-    bot.receive(new Writer().writeVarInt(packet.id).writeBytes(packet.toBuffer()).finish())
+    bot.connection.receiveFrame(new Writer().writeVarInt(packet.id).writeBytes(packet.toBuffer()).finish())
 
   send(
     new PlayClientboundEntityPositionSyncPacket({

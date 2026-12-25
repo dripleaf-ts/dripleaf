@@ -41,6 +41,7 @@ import { Packet } from "@dripleaf/protocol"
 import { ProtocolFlows, type ResourcePackInfo } from "./flows"
 import { ChatSocialState } from "./chat-social"
 import { Connection } from "./connection"
+import { fail, handleEncryption, receiveFrame } from "./internal"
 import type { Plugin } from "./plugins"
 import { dispatchPacket, type RegisteredPacket } from "./dispatch"
 import type {
@@ -860,7 +861,7 @@ export class Client {
             nextState: intent,
           }),
         )
-        this.setState("login")
+        this.state = "login"
         this.connection.send(
           new LoginServerboundLoginStartPacket({
             username: this.profile!.username,
@@ -1090,14 +1091,6 @@ export class Client {
     this.connection.send(new PlayServerboundChatCommandPacket({ command: text }))
   }
 
-  private setState(state: State): void {
-    this.state = state
-  }
-
-  receive(frame: Uint8Array): void {
-    this.handlePacket(frame)
-  }
-
   private handlePacket(frame: Uint8Array): void {
     let id = -1
     try {
@@ -1131,6 +1124,10 @@ export class Client {
     }
   }
 
+  [receiveFrame](frame: Uint8Array): void {
+    this.handlePacket(frame)
+  }
+
   sendConfigurationSettings(): void {
     const settings = {
       ...DEFAULT_SETTINGS,
@@ -1155,7 +1152,7 @@ export class Client {
     }
   }
 
-  async handleEncryption(request: {
+  async [handleEncryption](request: {
     serverId: string
     publicKey: Uint8Array
     verifyToken: Uint8Array
@@ -1194,7 +1191,11 @@ export class Client {
     }
   }
 
-  fail(error: Error): void {
+  [fail](error: Error): void {
+    this.fail(error)
+  }
+
+  private fail(error: Error): void {
     this.connectAbortCleanup?.()
     this.connectAbortCleanup = undefined
     this.connectPromise = undefined

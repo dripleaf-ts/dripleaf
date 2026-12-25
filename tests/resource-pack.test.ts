@@ -28,7 +28,7 @@ describe("resource pack requests", () => {
     const packet = new PlayClientboundResourcePackPushPacket(data)
     const writer = new Writer()
     writer.writeVarInt(PlayClientboundResourcePackPushPacket.id).writeBytes(packet.toBuffer())
-    client.receive(writer.finish())
+    client.connection.receiveFrame(writer.finish())
 
     expect(seen).toEqual([data])
     expect(sent.map((p) => p.data)).toEqual([
@@ -59,7 +59,7 @@ describe("resource pack requests", () => {
     })
     const writer = new Writer()
     writer.writeVarInt(PlayClientboundResourcePackPushPacket.id).writeBytes(packet.toBuffer())
-    client.receive(writer.finish())
+    client.connection.receiveFrame(writer.finish())
     expect(sent).toHaveLength(0)
     reply(ResourcePackStatus.failedDownload)
     expect(sent.map((entry) => entry.data)).toEqual([{ id: packet.data.id, action: ResourcePackStatus.failedDownload }])

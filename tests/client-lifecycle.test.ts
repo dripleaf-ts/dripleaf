@@ -2,6 +2,7 @@ import { expect, test } from "bun:test"
 import { generateKeyPairSync } from "node:crypto"
 import { createServer, type Socket } from "node:net"
 import { Client } from "@dripleaf/client"
+import { handleEncryption } from "../packages/client/src/internal"
 
 const profile = { username: "Test", uuid: "00000000-0000-0000-0000-000000000001" }
 
@@ -188,7 +189,7 @@ test("stale encryption completion does not affect a new connection", async () =>
   client.connection.send = () => {
     sent++
   }
-  const pending = client.handleEncryption({
+  const pending = client[handleEncryption]({
     serverId: "",
     publicKey: new Uint8Array(pair.publicKey.export({ type: "spki", format: "der" })),
     verifyToken: new Uint8Array([1]),
