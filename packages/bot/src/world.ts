@@ -3,6 +3,9 @@ import {
   BlockStates,
   PlayServerboundPlayerActionPacket,
   PlayServerboundUseItemOnPacket,
+  PlayServerboundSignUpdatePacket,
+  PlayServerboundRenameItemPacket,
+  PlayServerboundSetBeaconPacket,
   type ChunkData,
   type NbtValue,
   type UpdateLight,
@@ -99,7 +102,7 @@ export class Block {
     )
   }
 
-  private getConnection(): BlockConnection {
+  protected getConnection(): BlockConnection {
     if (!this.connection) throw new Error("block interaction transport is not configured")
     return this.connection
   }
@@ -124,6 +127,34 @@ export class ChestBlock extends ContainerBlock {
 
 export class WorkstationBlock extends OpenableBlock {
   override readonly kind = "workstation"
+}
+
+export class SignBlock extends Block {
+  updateText(lines: readonly string[], slot = 0): void {
+    const padded = [...lines.slice(0, 4)]
+    while (padded.length < 4) padded.push("")
+    this.getConnection().send(
+      new PlayServerboundSignUpdatePacket({
+        position: { x: this.x, y: this.y, z: this.z },
+        lines: padded,
+        slot: slot === 0 ? 1 : 0,
+      }),
+    )
+  }
+}
+
+export class HangingSignBlock extends SignBlock {}
+
+export class AnvilBlock extends WorkstationBlock {
+  rename(name: string): void {
+    this.getConnection().send(new PlayServerboundRenameItemPacket({ name }))
+  }
+}
+
+export class BeaconBlock extends WorkstationBlock {
+  setEffect(primary: number | null, secondary: number | null = null): void {
+    this.getConnection().send(new PlayServerboundSetBeaconPacket({ primary, secondary }))
+  }
 }
 
 export class BlockEntity {
@@ -200,9 +231,46 @@ export class World {
     return (this.chunks.get(`${x >> 4},${z >> 4}`)?.sections.length ?? 0) > 0
   }
 
-  blockAt(pos: Vec3): Block | ContainerBlock | ChestBlock | WorkstationBlock | null
-  blockAt(x: number, y: number, z: number): Block | ContainerBlock | ChestBlock | WorkstationBlock | null
-  blockAt(a: Vec3 | number, y?: number, z?: number): Block | ContainerBlock | ChestBlock | WorkstationBlock | null {
+  blockAt(
+    pos: Vec3,
+  ):
+    | Block
+    | ContainerBlock
+    | ChestBlock
+    | WorkstationBlock
+    | SignBlock
+    | HangingSignBlock
+    | AnvilBlock
+    | BeaconBlock
+    | undefined
+  blockAt(
+    x: number,
+    y: number,
+    z: number,
+  ):
+    | Block
+    | ContainerBlock
+    | ChestBlock
+    | WorkstationBlock
+    | SignBlock
+    | HangingSignBlock
+    | AnvilBlock
+    | BeaconBlock
+    | undefined
+  blockAt(
+    a: Vec3 | number,
+    y?: number,
+    z?: number,
+  ):
+    | Block
+    | ContainerBlock
+    | ChestBlock
+    | WorkstationBlock
+    | SignBlock
+    | HangingSignBlock
+    | AnvilBlock
+    | BeaconBlock
+    | undefined {
     const x = typeof a === "number" ? a : a.x
     const blockY = typeof a === "number" ? y! : a.y
     const blockZ = typeof a === "number" ? z! : a.z
@@ -210,11 +278,15 @@ export class World {
       return new Block(x, blockY, blockZ, Blocks.byName["air"]!.min, "air", false, this.connection)
     }
     const chunk = this.chunks.get(`${x >> 4},${blockZ >> 4}`)
-    if (!chunk) return null
+    if (!chunk) return undefined
     const stateId = chunk.getBlockState(x & 15, blockY, blockZ & 15)
     const range = Blocks.byStateId[stateId]
     const name = range?.name ?? "unknown"
     const args = [x, blockY, blockZ, stateId, name, range?.shape === 1] as const
+    if (name.includes("hanging_sign")) return new HangingSignBlock(...args, this.connection)
+    if (name.endsWith("_sign")) return new SignBlock(...args, this.connection)
+    if (name.endsWith("anvil")) return new AnvilBlock(...args, this.connection)
+    if (name === "beacon") return new BeaconBlock(...args, this.connection)
     if (name === "chest" || name === "trapped_chest" || name === "ender_chest") {
       return new ChestBlock(...args, this.connection)
     }
@@ -336,8 +408,6 @@ const CONTAINER_BLOCKS = new Set([
 ])
 
 const WORKSTATION_BLOCKS = new Set([
-  "anvil",
-  "beacon",
   "cartography_table",
   "enchanting_table",
   "grindstone",
@@ -345,8 +415,6 @@ const WORKSTATION_BLOCKS = new Set([
   "loom",
   "smithing_table",
   "stonecutter",
-  "chipped_anvil",
-  "damaged_anvil",
   "crafting_table",
 ])
 

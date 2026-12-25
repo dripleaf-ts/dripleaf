@@ -188,13 +188,15 @@ While riding, player walking is replaced by vehicle handling: boats simulate loc
 
 ## Blocks
 
-`bot.world.blockAt(x, y, z)` or `bot.world.blockAt({ x, y, z })` → `Block | null` (null when the chunk isn't loaded). `bot.raycast(distance?)` raycasts from the player's eye position. Every block has:
+`bot.world.blockAt(x, y, z)` or `bot.world.blockAt({ x, y, z })` → a specialized `Block` or `undefined` when the chunk isn't loaded (out-of-range Y returns air). `bot.raycast(distance?)` raycasts from the player's eye position. Every block has:
 
 - `position`, `stateId`, `name`, `solid`, `x`, `y`, `z`
 - `startDigging(face = 1)`, `finishDigging(face = 1)`, `abortDigging(face = 1)` — send one action each; you own dig timing and swings
 - `use(options?)` — interact (right-click). Options: `{ face, hand, cursor, insideBlock, worldBorderHit, sequence }`, or positional `use(face, hand)`.
 - `place(options?)` — place the held item against this block (same options)
 - `open(options?)` — only on `OpenableBlock` (`ContainerBlock`, `ChestBlock`, `WorkstationBlock` subclasses returned for those blocks)
+- `SignBlock` / `HangingSignBlock` add `updateText(lines, slot = 0)` (slot 0 = front, 1 = back; four lines are sent).
+- `AnvilBlock` adds `rename(name)`; `BeaconBlock` adds `setEffect(primary, secondary = null)` (effect registry ids; beacon payment is server-consumed).
 
 `bot.world` additionally: `blockAt`, `getBiome`, `getSkyLight`, `getBlockLight`, `getLightLevel` (max of both; `null` when unloaded/out of range), `isLoadedAt`, `loadChunk`/`unloadChunk`, `getBlockEntity`/`setBlockEntity`, `applyLightUpdate`.
 
@@ -229,7 +231,6 @@ Player inventory slots are **menu-indexed** (hotbar = 36–44, main = 9–35, ar
 - `bot.closeWindow(containerId?)` — close the open container (clears local state immediately).
 - `bot.setCreativeSlot(inventorySlot, item)` — creative-mode direct slot set. Slot is an **inventory** index (0–8 hotbar, 9–35 main, 36–39 armor, 40 offhand).
 - `bot.clickContainerButton(buttonId, containerId?)` — menu buttons (enchanting, stonecutter, beacon GUI, ...).
-- `bot.renameItem(name)` — anvil rename (anvil GUI must be open).
 - `bot.pickBlock(position, includeData?)` / `bot.pickEntity(entityId, includeData?)` — creative pick-block/pick-entity.
 - Bundle interactions are modeled in prediction: click a bundle with an item to insert, right-click a bundle to extract the last item, left-click to take the whole bundle. `bot.selectBundleItem(slotId, selectedIndex)` tells the server the selected bundle slot.
 - `bot.heldItem` reads the selected hotbar slot (falls back to main-hand equipment).
@@ -247,8 +248,6 @@ Recipes and trading:
 - `bot.useItem(hand = 0)` — use held item.
 - `bot.swingArm()` — swing main hand.
 - `bot.editBook(pages, title, slot)` — write/sign a book (slot = inventory slot being edited).
-- `bot.updateSign(position, lines, slot = 0)` — write sign text. `slot` uses editor convention (0 = front, 1 = back, as in `openSignEditor`); lines are padded to 4.
-- `bot.setBeaconEffect(primary, secondary = null)` — mob-effect registry ids (`0` = speed). Requires a payment item in the beacon GUI slot (consumed server-side, including for clears).
 
 ## Plugins
 
