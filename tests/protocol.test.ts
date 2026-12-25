@@ -5,8 +5,6 @@ import {
   Encryption,
   FrameDecoder,
   FrameEncoder,
-  Reader,
-  Writer,
   chatToPlain,
   chatToSegments,
   decodePacket,
@@ -17,10 +15,12 @@ import {
   type NbtValue,
 } from "@dripleaf/protocol"
 import { Chunk, decodeChunkData } from "dripleaf"
+import { Reader, Writer } from "dripleaf/codec"
 import { readEntityMetadata } from "@dripleaf/protocol"
 import { offlineUuid } from "@dripleaf/auth"
-import { PlayClientboundOpenScreenPacket, PlayClientboundSystemChatPacket } from "dripleaf"
-import { PlayClientboundTabListPacket } from "dripleaf"
+import { PlayClientboundOpenScreenPacket } from "dripleaf/packets"
+import { PlayClientboundSystemChatPacket } from "dripleaf/packets"
+import { PlayClientboundTabListPacket } from "dripleaf/packets"
 import {
   LoginClientboundEncryptionBeginPacket,
   PlayClientboundContainerSetSlotPacket,

@@ -1,6 +1,7 @@
-export * from "@dripleaf/protocol"
 export * from "@dripleaf/auth"
-export * from "@dripleaf/client"
+export * from "@dripleaf/registry"
+export type { ClientEvents, Plugin } from "@dripleaf/client"
+export { pingServer } from "@dripleaf/client"
 
 export * from "./bot"
 export * from "./chunk"

@@ -1,12 +1,9 @@
 import { describe, expect, test } from "bun:test"
-import {
-  Client,
-  PlayClientboundResourcePackPushPacket,
-  OfflineAuth,
-  PlayServerboundResourcePackPacket,
-  Writer,
-  type SendablePacket,
-} from "dripleaf"
+import { OfflineAuth } from "dripleaf"
+import { Client } from "@dripleaf/client"
+import { PlayClientboundResourcePackPushPacket, PlayServerboundResourcePackPacket } from "dripleaf/packets"
+import { Writer } from "dripleaf/codec"
+import { type SendablePacket } from "dripleaf/protocol"
 import { ResourcePackStatus } from "@dripleaf/client"
 
 describe("resource pack requests", () => {

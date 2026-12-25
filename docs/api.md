@@ -256,7 +256,7 @@ Plugins are functions that accept a bot and optionally return a cleanup function
 
 ## Raw packets
 
-`bot.connection.send(packet)` sends any serverbound packet class instance (direction-checked at compile time). Every packet is its own class with static `id`/`state`/`direction`/`name`, `toBuffer()` and `Class.fromBuffer(bytes)`. See the README's packet-class section.
+`bot.connection.send(packet)` sends any serverbound packet class instance (direction-checked at compile time). Import packet classes from `dripleaf/packets`; each class has static `id`/`state`/`direction`/`name`, `toBuffer()` and `Class.fromBuffer(bytes)`. For codecs and protocol internals, use `dripleaf/codec` and `dripleaf/protocol`.
 
 Custom payloads: `bot.connection.send(new PlayServerboundCustomPayloadPacket({ identifier, data }))`; inbound arrives as the `customPayload` event.
 
