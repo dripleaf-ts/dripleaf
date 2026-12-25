@@ -3,6 +3,21 @@ import { OfflineAuth } from "../packages/auth/src/index"
 import { Bot } from "../packages/bot/src/bot"
 
 describe("bot connection state", () => {
+  test("batches movement controls while keeping sprint transitions", () => {
+    const bot = new Bot({ host: "localhost", auth: new OfflineAuth("MovementBot"), physics: false })
+    const sent: unknown[] = []
+    bot.connection.send = (packet: unknown) => sent.push(packet)
+
+    bot.movement.setControls({ forward: true, sprint: true, sneak: true })
+    expect(bot.controls).toMatchObject({ forward: true, sprint: true, sneak: true })
+    expect(sent).toHaveLength(1)
+
+    sent.length = 0
+    bot.movement.clearControls()
+    expect(bot.controls).toMatchObject({ forward: false, sprint: false, sneak: false })
+    expect(sent).toHaveLength(1)
+  })
+
   test("clears state from an earlier connection before reconnecting", () => {
     const bot = new Bot({ host: "localhost", auth: new OfflineAuth("LifecycleBot"), physics: false })
     bot.inventory.windows.set(3, [])

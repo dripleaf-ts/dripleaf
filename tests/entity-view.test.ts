@@ -242,7 +242,7 @@ describe("EntityView side tables", () => {
 
 test("Bot applies decoded relative movement exactly once in block units", () => {
   const bot = createBot({ host: "localhost", physics: false })
-  bot.setState("play")
+  bot.state = "play"
   const spawned = new PlayClientboundAddEntityPacket({
     entityId: 1,
     uuid: "00000000-0000-0000-0000-000000000001",
@@ -311,7 +311,7 @@ test("Bot applies decoded relative movement exactly once in block units", () => 
 
 test("self entity sync and look-at packets move bot physics", () => {
   const bot = createBot({ host: "localhost", physics: false })
-  bot.setState("play")
+  bot.state = "play"
   bot.entityId = 42
   const send = (packet: { id: number; toBuffer(): Uint8Array }) =>
     bot.receive(new Writer().writeVarInt(packet.id).writeBytes(packet.toBuffer()).finish())

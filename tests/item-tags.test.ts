@@ -141,7 +141,7 @@ describe("item tags", () => {
   test("tags and tag-aware container helpers use each Bot's own server data", () => {
     const first = createBot({ host: "localhost" })
     const second = createBot({ host: "localhost" })
-    first.setState("play")
+    first.state = "play"
     const packet = new PlayClientboundUpdateTagsPacket(itemTags({ name: "minecraft:coals", elements: [id("diamond")] }))
     first.receive(new Writer().writeVarInt(packet.id).writeBytes(packet.toBuffer()).finish())
 
