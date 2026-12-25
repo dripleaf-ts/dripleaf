@@ -31,7 +31,7 @@ describe("low level bot actions", () => {
     const bot = createBot({ host: "localhost", auth: new OfflineAuth("LowLevel"), physics: false })
     const sent: { name: string; data: unknown }[] = []
     bot.connection.send = (packet) => sent.push({ name: packet.name, data: packet.data })
-    bot.entityViews.spawn({
+    bot.events.emit("spawnEntity", {
       entityId: 7,
       uuid: "villager-uuid",
       type: EntityTypes.byName["villager"]!.id,
@@ -40,6 +40,7 @@ describe("low level bot actions", () => {
       z: 3,
       yaw: 0,
       pitch: 0,
+      headPitch: 0,
       velocity: { x: 0, y: 0, z: 0 },
     })
     const entity = bot.entities.get(7)
@@ -63,7 +64,7 @@ describe("low level bot actions", () => {
     const bot = createBot({ host: "localhost", physics: false })
     bot.connection.send = () => {}
     const villagers = [7, 8].map((entityId) => {
-      bot.entityViews.spawn({
+      bot.events.emit("spawnEntity", {
         entityId,
         uuid: `villager-${entityId}`,
         type: EntityTypes.byName.villager!.id,
@@ -72,6 +73,7 @@ describe("low level bot actions", () => {
         z: 0,
         yaw: 0,
         pitch: 0,
+        headPitch: 0,
         velocity: { x: 0, y: 0, z: 0 },
       })
       const villager = bot.entities.get(entityId)
@@ -116,7 +118,7 @@ describe("low level bot actions", () => {
     const bot = createBot({ host: "localhost", auth: new OfflineAuth("LowLevel"), physics: false })
     const sent: { name: string; data: unknown }[] = []
     bot.connection.send = (packet) => sent.push({ name: packet.name, data: packet.data })
-    bot.entityViews.spawn({
+    bot.events.emit("spawnEntity", {
       entityId: 8,
       uuid: "trader",
       type: EntityTypes.byName["wandering_trader"]!.id,
@@ -125,6 +127,7 @@ describe("low level bot actions", () => {
       z: 0,
       yaw: 0,
       pitch: 0,
+      headPitch: 0,
       velocity: { x: 0, y: 0, z: 0 },
     })
     const trader = bot.entities.get(8)

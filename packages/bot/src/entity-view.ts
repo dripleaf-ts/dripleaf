@@ -19,13 +19,21 @@ import {
 import { EntityTracking, type EntityLinkPacket, type PassengersPacket, type RotateHeadPacket } from "./entity-extras"
 import { MerchantState, type MerchantOffer, type TradeCheck } from "./trading"
 
+export type EntityId = number
+
 export class Entity {
   readonly kind: "entity" | "villager" = "entity"
   onGround = false
   actions?: { attack?: (id: number) => void; interact?: (id: number, options: EntityInteractionOptions) => void }
-
+  player?: PlayerInfo
+  food?: number
+  saturation?: number
+  gameMode?: string
+  private playerHealth?: number
+  private state?: EntityState
+  private tracking?: EntityTracking
   constructor(
-    public id: number,
+    public id: EntityId,
     public type: number,
     public position: Vec3,
     public yaw: number,
@@ -36,24 +44,81 @@ export class Entity {
     public uuid?: string,
     public name?: string,
   ) {}
-
+  attachState(state: EntityState, tracking: EntityTracking): void {
+    this.state = state
+    this.tracking = tracking
+  }
+  get typeName(): string {
+    return EntityTypes.byId[this.type]?.name ?? String(this.type)
+  }
+  get displayName(): string {
+    return plain(this.player?.displayName) ?? plain(this.metadataFields.customName) ?? this.name ?? this.typeName
+  }
+  get health(): number | undefined {
+    return this.isPlayer ? (this.playerHealth ?? this.metadataFields.health) : this.metadataFields.health
+  }
+  set health(value: number | undefined) {
+    this.playerHealth = value
+  }
+  get healthValue(): number | undefined {
+    return this.health
+  }
+  get customName(): unknown {
+    return this.metadataFields.customName
+  }
+  get pose(): number | undefined {
+    return this.metadataFields.pose
+  }
+  get flags(): Readonly<Record<string, boolean>> | undefined {
+    return this.metadataFields.flags
+  }
+  get airSupply(): number | undefined {
+    return this.metadataFields.airSupply
+  }
+  get equipment(): ReadonlyMap<number, ItemStack | null> {
+    return this.state?.equipmentOf(this.id) ?? EMPTY_EQUIPMENT
+  }
+  get effects(): readonly MobEffect[] {
+    return this.state?.activeEffects(this.id) ?? EMPTY_EFFECTS
+  }
+  get attributes(): ReadonlyMap<number, AttributeValue> | undefined {
+    return this.state?.attributes.get(this.id)
+  }
+  get passengers(): readonly number[] {
+    return this.tracking?.passengersOf(this.id) ?? []
+  }
+  get vehicle(): number | undefined {
+    return this.tracking?.vehicleOfEntity(this.id)
+  }
+  get leash(): number | undefined {
+    return this.tracking?.linkedTo(this.id) ?? this.tracking?.leashHolderOf(this.id)
+  }
+  get headYaw(): number {
+    return this.tracking?.headYawOf(this.id) ?? this.yaw
+  }
+  get isPlayer(): boolean {
+    return this.typeName === "player"
+  }
+  get isAlive(): boolean {
+    return (this.healthValue ?? 1) > 0
+  }
+  distanceTo(target: Readonly<Vec3> | Entity): number {
+    const other = target instanceof Entity ? target.position : target
+    return Math.hypot(other.x - this.position.x, other.y - this.position.y, other.z - this.position.z)
+  }
   attack(): void {
     if (!this.actions?.attack) throw new Error("entity attack transport is not configured")
     this.actions.attack(this.id)
   }
-
   get attached(): boolean {
     return this.actions?.attack !== undefined || this.actions?.interact !== undefined
   }
-
   get attackAttached(): boolean {
     return this.actions?.attack !== undefined
   }
-
   get interactionAttached(): boolean {
     return this.actions?.interact !== undefined
   }
-
   interact(options?: EntityInteractionOptions): void
   interact(hand?: number): void
   interact(options: EntityInteractionOptions | number = {}): void {
@@ -66,18 +131,6 @@ export interface EntityInteractionOptions {
   hand?: number
   offset?: Vec3
   sneaking?: boolean
-}
-
-type EntityMetadataView = Pick<
-  EntityMetadata,
-  "get" | "raw" | "all" | "health" | "customName" | "pose" | "flags" | "airSupply"
->
-
-export type EntityViewData = Omit<Readonly<Entity>, "position" | "velocity" | "metadata" | "metadataFields"> & {
-  position: Readonly<Vec3>
-  velocity: Readonly<Vec3>
-  metadata: ReadonlyMap<number, unknown>
-  metadataFields: EntityMetadataView
 }
 
 export class Villager extends Entity {
@@ -255,135 +308,8 @@ const plain = (value: unknown): string | undefined => {
   return undefined
 }
 
-export class EntityView {
-  player?: PlayerInfo
-
-  constructor(
-    readonly entity: EntityViewData,
-    readonly state?: EntityState,
-    readonly tracking?: EntityTracking,
-    player?: PlayerInfo,
-  ) {
-    this.player = player
-  }
-
-  get id(): number {
-    return this.entity.id
-  }
-
-  get uuid(): string | undefined {
-    return this.entity.uuid
-  }
-
-  get type(): number {
-    return this.entity.type
-  }
-
-  get typeName(): string {
-    return EntityTypes.byId[this.entity.type]?.name ?? String(this.entity.type)
-  }
-
-  get name(): string | undefined {
-    return this.player?.name ?? this.entity.name
-  }
-
-  get health(): number | undefined {
-    return this.entity.metadataFields.health
-  }
-
-  get customName(): unknown {
-    return this.entity.metadataFields.customName
-  }
-
-  get displayName(): string {
-    const chatName = plain(this.player?.displayName)
-    const custom = plain(this.customName)
-    return chatName ?? custom ?? this.name ?? this.typeName
-  }
-
-  get pose(): number | undefined {
-    return this.entity.metadataFields.pose
-  }
-
-  get flags(): Readonly<Record<string, boolean>> | undefined {
-    return this.entity.metadataFields.flags
-  }
-
-  get airSupply(): number | undefined {
-    return this.entity.metadataFields.airSupply
-  }
-
-  get equipment(): ReadonlyMap<number, ItemStack | null> {
-    return this.state?.equipmentOf(this.id) ?? EMPTY_EQUIPMENT
-  }
-
-  get effects(): readonly MobEffect[] {
-    return this.state?.activeEffects(this.id) ?? EMPTY_EFFECTS
-  }
-
-  get attributes(): ReadonlyMap<number, AttributeValue> | undefined {
-    return this.state?.attributes.get(this.id)
-  }
-
-  get passengers(): readonly number[] {
-    return this.tracking?.passengersOf(this.id) ?? []
-  }
-
-  get vehicle(): number | undefined {
-    return this.tracking?.vehicleOfEntity(this.id)
-  }
-
-  get leash(): number | undefined {
-    return this.tracking?.linkedTo(this.id) ?? this.tracking?.leashHolderOf(this.id)
-  }
-
-  get headYaw(): number {
-    return this.tracking?.headYawOf(this.id) ?? this.entity.yaw
-  }
-
-  get isPlayer(): boolean {
-    return this.typeName === "player"
-  }
-
-  get isAlive(): boolean {
-    const health = this.health
-    return health === undefined || health > 0
-  }
-
-  get position(): Readonly<Vec3> {
-    return this.entity.position
-  }
-
-  get velocity(): Readonly<Vec3> {
-    return this.entity.velocity
-  }
-
-  attack(): void {
-    this.entity.attack()
-  }
-
-  interact(options?: EntityInteractionOptions): void
-  interact(hand?: number): void
-  interact(options: EntityInteractionOptions | number = {}): void {
-    if (typeof options === "number") this.entity.interact(options)
-    else this.entity.interact(options)
-  }
-
-  get attached(): boolean {
-    return this.entity.attached
-  }
-
-  distanceTo(target: Readonly<Vec3> | EntityView): number {
-    const other = target instanceof EntityView ? target.position : target
-    const dx = other.x - this.entity.position.x
-    const dy = other.y - this.entity.position.y
-    const dz = other.z - this.entity.position.z
-    return Math.sqrt(dx * dx + dy * dy + dz * dz)
-  }
-}
-
 export interface EntityViewStoreOptions {
-  entities?: Map<number, Entity | Villager>
+  entities?: Map<EntityId, Entity | Villager>
   state?: EntityState
   tracking?: EntityTracking
   interact?: (entityId: number, hand: number, offset?: Vec3, sneaking?: boolean) => void
@@ -392,13 +318,12 @@ export interface EntityViewStoreOptions {
 }
 
 export class EntityViewStore {
-  readonly entities: Map<number, Entity | Villager>
+  readonly entities: Map<EntityId, Entity | Villager>
   readonly state: EntityState
   readonly tracking: EntityTracking
   interact?: (entityId: number, hand: number, offset?: Vec3, sneaking?: boolean) => void
   attack?: (entityId: number) => void
   bindVillager?: (entity: Villager) => void
-  private readonly views = new Map<number, EntityView>()
   private readonly players = new Map<string, PlayerInfo>()
 
   constructor(options: EntityViewStoreOptions = {}) {
@@ -408,9 +333,29 @@ export class EntityViewStore {
     this.interact = options.interact
     this.attack = options.attack
     this.bindVillager = options.bindVillager
+    for (const entity of this.entities.values()) entity.attachState(this.state, this.tracking)
   }
 
-  spawn(packet: SpawnPayload): EntityView {
+  spawn(packet: SpawnPayload): Entity {
+    const existing = this.entities.get(packet.entityId)
+    if (existing?.type === packet.type) {
+      const sameIdentity = existing.uuid === packet.uuid
+      const player = this.players.get(packet.uuid)
+      existing.position = { x: packet.x, y: packet.y, z: packet.z }
+      existing.yaw = packet.yaw
+      existing.pitch = packet.pitch
+      existing.velocity = { ...packet.velocity }
+      existing.uuid = packet.uuid
+      if (player) {
+        existing.player = player
+        existing.name = player.name ?? existing.name
+      } else if (!sameIdentity) {
+        existing.player = undefined
+        existing.name = undefined
+      }
+      if (packet.headPitch !== undefined) this.tracking.rotateHead({ entityId: existing.id, headYaw: packet.headPitch })
+      return existing
+    }
     const values = [
       packet.entityId,
       packet.type,
@@ -434,30 +379,30 @@ export class EntityViewStore {
     if (entity instanceof Villager) this.bindVillager?.(entity)
     this.tracking.removeEntity(entity.id)
     if (packet.headPitch !== undefined) this.tracking.rotateHead({ entityId: entity.id, headYaw: packet.headPitch })
+    entity.attachState(this.state, this.tracking)
+    entity.player = this.players.get(packet.uuid)
+    entity.name = entity.player?.name
     this.entities.set(entity.id, entity)
-    this.views.delete(entity.id)
-    return this.viewOf(entity)
+    return entity
   }
 
   despawn(packet: { entityIds: readonly number[] }): void {
     for (const id of packet.entityIds) {
       this.entities.delete(id)
-      this.views.delete(id)
       this.state.removeEntity(id)
       this.tracking.removeEntity(id)
     }
   }
 
-  clearEntities(): void {
-    this.entities.clear()
-    this.views.clear()
+  clearEntities(except?: EntityId): void {
+    for (const id of this.entities.keys()) if (id !== except) this.entities.delete(id)
     this.state.clear()
     this.tracking.reset()
   }
 
   clearPlayers(): void {
     this.players.clear()
-    for (const view of this.views.values()) view.player = undefined
+    for (const entity of this.entities.values()) entity.player = undefined
   }
 
   move(packet: MovePayload): void {
@@ -529,9 +474,7 @@ export class EntityViewStore {
     for (const info of packet.players) {
       const merged = { ...this.players.get(info.uuid), ...info }
       this.players.set(info.uuid, merged)
-      for (const view of this.views.values()) {
-        if (view.uuid === info.uuid) view.player = merged
-      }
+      for (const entity of this.entities.values()) if (entity.uuid === info.uuid) entity.player = merged
       if (info.name) {
         for (const entity of this.entities.values()) {
           if (entity.uuid === info.uuid) entity.name = info.name
@@ -543,9 +486,7 @@ export class EntityViewStore {
   removePlayers(packet: PlayerRemovePayload): void {
     for (const uuid of packet.players) {
       this.players.delete(uuid)
-      for (const view of this.views.values()) {
-        if (view.uuid === uuid) view.player = undefined
-      }
+      for (const entity of this.entities.values()) if (entity.uuid === uuid) entity.player = undefined
     }
   }
 
@@ -577,44 +518,28 @@ export class EntityViewStore {
     this.state.setEquipment(packet)
   }
 
-  byId(id: number): EntityView | undefined {
-    const entity = this.entities.get(id)
-    return entity ? this.viewOf(entity) : undefined
+  byId(id: number): Entity | undefined {
+    return this.entities.get(id)
   }
 
-  byUuid(uuid: string): EntityView | undefined {
+  byUuid(uuid: string): Entity | undefined {
     const wanted = uuid.toLowerCase()
     for (const entity of this.entities.values()) {
-      if (entity.uuid?.toLowerCase() === wanted) return this.viewOf(entity)
+      if (entity.uuid?.toLowerCase() === wanted) return entity
     }
     return undefined
   }
 
-  byName(name: string): EntityView | undefined {
-    for (const entity of this.entities.values()) {
-      const view = this.viewOf(entity)
-      if (view.name === name) return view
-    }
+  byName(name: string): Entity | undefined {
+    for (const entity of this.entities.values()) if (entity.name === name) return entity
     return undefined
   }
 
-  get all(): EntityView[] {
-    return [...this.entities.values()].map((entity) => this.viewOf(entity))
+  get all(): Entity[] {
+    return [...this.entities.values()]
   }
 
   player(uuid: string): PlayerInfo | undefined {
     return this.players.get(uuid)
-  }
-
-  private viewOf(entity: Entity): EntityView {
-    const cached = this.views.get(entity.id)
-    if (cached && cached.entity === entity) {
-      if (entity.uuid) cached.player = this.players.get(entity.uuid)
-      return cached
-    }
-    const view = new EntityView(entity, this.state, this.tracking)
-    if (entity.uuid) view.player = this.players.get(entity.uuid)
-    this.views.set(entity.id, view)
-    return view
   }
 }

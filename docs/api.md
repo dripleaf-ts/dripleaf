@@ -131,8 +131,7 @@ The `packet` event emits decoded packet _instances_ for known packets (raw info 
 | `bot.physics`                                                    | Player physics state (`position`, `velocity`, `yaw`, `pitch`, `onGround`, `fallFlying`, `flying`, `noclip`, `airSupply`, ...). Frozen while the current chunk is unloaded |
 | `bot.inventory`                                                  | Player inventory: `slots` (46, menu-indexed), `selectedSlot`, `cursor`, `windows`, `stateIds`, `data`; typed click, drag, drop, hotbar and creative-slot operations       |
 | `bot.openContainer`                                              | Currently open container `{ containerId, menuType, title }` or undefined                                                                                                  |
-| `bot.entities`                                                   | Tracked entities by runtime id (`Map<number, Entity>`)                                                                                                                    |
-| `bot.entityViews`                                                | Rich entity views (`byId(id)`, `all`) with metadata/equipment/effects                                                                                                     |
+| `bot.entities`                                                   | Tracked rich entities by runtime id (`Map<number, Entity>`); `bot.player` is the own entity when spawned                                                                  |
 | `bot.entityState` / `bot.entityTracking`                         | Raw per-entity state stores                                                                                                                                               |
 | `bot.heldItem`                                                   | Selected hotbar stack (falls back to main-hand equipment); `bot.inventory.held?.item.name` gives its item name                                                            |
 | `bot.window`                                                     | Active window object with `click(slot, mode)` and `close()`; undefined when no window is active                                                                           |
@@ -217,10 +216,9 @@ Server-supplied registries live on `bot.registryData`. For example, `bot.registr
 
 ## Entities
 
-- `bot.entities.get(id)` → tracked `Entity` or undefined. Entities expose `id`, `type`, `position`, `yaw`, `pitch`, `velocity`, `metadata`, and (when attached) `attack()` and `interact({ hand, offset, sneaking })`.
+- `bot.entities.get(id)` → tracked `Entity` or undefined. Entities expose identity, motion, metadata fields, equipment, effects, attributes, riding/leash state, and (when attached) `attack()` and `interact({ hand, offset, sneaking })`. `bot.player` is the same object as `bot.entities.get(bot.entityId)`, and carries player health, food, saturation, and game mode.
 - `Villager` (villagers and wandering traders alike) adds `open(options)` (merchant GUI) plus the trading API below. Plain entities have no `open`.
 - `bot.entities.get(id)?.attack()` / `.interact()` — attack/interact by id.
-- `bot.entityViews.byId(id)` — rich view: typed metadata fields (`health`, `pose`, ...), `equipment`, `effects`, `attributes`, `passengers`, `vehicle`, `headYaw`, `isPlayer`, `isAlive`, `distanceTo()`. Views also delegate `attack()` / `interact()`.
 
 ## Inventory and containers
 
