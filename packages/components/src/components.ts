@@ -257,7 +257,6 @@ const DYE_COLORS = [
   "red",
   "black",
 ] as const
-const EQUIPMENT_SLOTS = ["mainhand", "offhand", "feet", "legs", "chest", "head", "body", "saddle"] as const
 const EQUIPMENT_SLOT_GROUPS = [
   "any",
   "mainhand",
@@ -312,7 +311,18 @@ const AXOLOTL_VARIANTS = ["lucy", "wild", "gold", "cyan", "blue"] as const
 
 export type Rarity = (typeof RARITIES)[number]
 export type DyeColor = (typeof DYE_COLORS)[number]
-export type EquipmentSlot = (typeof EQUIPMENT_SLOTS)[number]
+export const EquipmentSlot = {
+  Mainhand: "mainhand",
+  Offhand: "offhand",
+  Feet: "feet",
+  Legs: "legs",
+  Chest: "chest",
+  Head: "head",
+  Body: "body",
+  Saddle: "saddle",
+} as const
+export type EquipmentSlot = (typeof EquipmentSlot)[keyof typeof EquipmentSlot]
+const EQUIPMENT_SLOTS = Object.values(EquipmentSlot)
 export type EquipmentSlotGroup = (typeof EQUIPMENT_SLOT_GROUPS)[number]
 export type AttributeModifierOperation = (typeof ATTRIBUTE_MODIFIER_OPERATIONS)[number]
 export type ItemUseAnimation = (typeof ITEM_USE_ANIMATIONS)[number]

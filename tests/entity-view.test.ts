@@ -11,7 +11,7 @@ import {
   type MetadataEntry,
 } from "@dripleaf/protocol"
 import { EntityTypes } from "@dripleaf/registry"
-import { EntityViewStore, type SpawnPayload } from "../packages/bot/src/entity-view"
+import { EntityViewStore, Hand, type SpawnPayload } from "../packages/bot/src/entity-view"
 
 const idOf = (name: string) => EntityTypes.byName[name]?.id ?? -1
 const entry = (index: number, value: unknown): MetadataEntry => ({ index, type: 0, value })
@@ -48,6 +48,22 @@ const spawn = (
 }
 
 describe("EntityView basics", () => {
+  test("exports hand wire values", () => {
+    expect(Hand.Offhand).toBe(1)
+  })
+  test("attached entities query NBT through the configured client path", async () => {
+    const expected = { type: "string", value: "cow" } as const
+    const store = new EntityViewStore({ queryTags: async () => expected })
+    const entity = store.entities.get(spawn(store, { type: idOf("cow") }))!
+    expect(await entity.queryNbt()).toBe(expected)
+  })
+
+  test("detached entities reject NBT queries clearly", () => {
+    const store = new EntityViewStore()
+    const entity = store.entities.get(spawn(store, { type: idOf("cow") }))!
+    expect(() => entity.queryNbt()).toThrow("entity query transport is not configured")
+  })
+
   test("supports independently configured entity actions", () => {
     const sent: number[] = []
     const store = new EntityViewStore({ interact: (id) => sent.push(id) })

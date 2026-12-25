@@ -236,6 +236,7 @@ export class Bot extends Client {
     this.world.setConnection(
       (packet) => this.connection.send(packet),
       (sequence) => this.blockPrediction.allocate(sequence),
+      (position) => this.queryBlockEntityTags(position),
     )
     this.physics = new Physics(this.world)
     this.blockPrediction = BlockPrediction.forWorld(this.world)
