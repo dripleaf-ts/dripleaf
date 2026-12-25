@@ -103,7 +103,7 @@ export type RecipeBookType = (typeof RecipeBookType)[keyof typeof RecipeBookType
 export function recipeStation(display: RecipeDisplay, tags: ItemTags = defaultItemTags): FurnaceStation | undefined {
   if (display.kind !== 2) return undefined
   const id = slotDisplayItemIds(display.station, tags)[0]
-  const name = id === undefined ? undefined : Items.byId(id)?.name
+  const name = id === undefined ? undefined : Items.byId[id]?.name
   return name === "furnace" || name === "blast_furnace" || name === "smoker" ? name : undefined
 }
 

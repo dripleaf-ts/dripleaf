@@ -266,7 +266,7 @@ function damageType(entry: RegistryEntry, index: number): DamageType {
 }
 
 export class RegistryData {
-  readonly raw = new Map<string, RegistryEntry[]>()
+  private readonly raw = new Map<string, RegistryEntry[]>()
   readonly tags = new Map<string, Map<string, RegistryTag>>()
   private dimensionTypes = new Map<number, DimensionType>()
   private biomes = new Map<number, Biome>()
@@ -275,7 +275,7 @@ export class RegistryData {
   private damageTypes = new Map<number, DamageType>()
 
   apply(packet: RegistryDataPacket): void {
-    this.raw.set(packet.id, packet.entries)
+    this.raw.set(packet.id, packet.entries.map(copyEntry))
     this.clearCache()
   }
 
@@ -306,18 +306,21 @@ export class RegistryData {
     return this.raw.get(registryId) ?? this.raw.get(registryId.includes(":") ? registryId : `minecraft:${registryId}`)
   }
 
+  entries(registryId: string): readonly RegistryEntry[] | undefined {
+    return this.entriesFor(registryId)?.map(copyEntry)
+  }
+
   get(registryId: string, key: string): RegistryEntry | undefined {
     const entries = this.entriesFor(registryId)
     if (!entries) return undefined
-    return entries.find((entry) => entry.key === key) ?? entries.find((entry) => entry.key === `minecraft:${key}`)
+    const entry =
+      entries.find((entry) => entry.key === key) ?? entries.find((entry) => entry.key === `minecraft:${key}`)
+    return entry ? copyEntry(entry) : undefined
   }
 
   byId(registryId: string, index: number): RegistryEntry | undefined {
-    return this.entriesFor(registryId)?.[index]
-  }
-
-  identifier(registryId: string, index: number): string | undefined {
-    return this.byId(registryId, index)?.key
+    const entry = this.entriesFor(registryId)?.[index]
+    return entry ? copyEntry(entry) : undefined
   }
 
   indexOf(registryId: string, key: string): number | undefined {
@@ -332,13 +335,13 @@ export class RegistryData {
       const entry = this.get(REGISTRY.dimensionType, id)
       return entry ? dimensionType(entry, this.indexOf(REGISTRY.dimensionType, entry.key) ?? -1) : undefined
     }
+    const cached = this.dimensionTypes.get(id)
+    if (cached) return structuredClone(cached)
     const entry = this.byId(REGISTRY.dimensionType, id)
     if (!entry) return undefined
-    const cached = this.dimensionTypes.get(id)
-    if (cached) return cached
     const parsed = dimensionType(entry, id)
     if (parsed) this.dimensionTypes.set(id, parsed)
-    return parsed
+    return structuredClone(parsed)
   }
 
   biome(id: number | string): Biome | undefined {
@@ -346,13 +349,13 @@ export class RegistryData {
       const entry = this.get(REGISTRY.biome, id)
       return entry ? biome(entry, this.indexOf(REGISTRY.biome, entry.key) ?? -1) : undefined
     }
+    const cached = this.biomes.get(id)
+    if (cached) return structuredClone(cached)
     const entry = this.byId(REGISTRY.biome, id)
     if (!entry) return undefined
-    const cached = this.biomes.get(id)
-    if (cached) return cached
     const parsed = biome(entry, id)
     this.biomes.set(id, parsed)
-    return parsed
+    return structuredClone(parsed)
   }
 
   chatType(holderId: number): ChatType | undefined {
@@ -360,13 +363,13 @@ export class RegistryData {
   }
 
   chatTypeAt(index: number): ChatType | undefined {
+    const cached = this.chatTypes.get(index)
+    if (cached) return structuredClone(cached)
     const entry = this.byId(REGISTRY.chatType, index)
     if (!entry) return undefined
-    const cached = this.chatTypes.get(index)
-    if (cached) return cached
     const parsed = chatType(entry, index)
     this.chatTypes.set(index, parsed)
-    return parsed
+    return structuredClone(parsed)
   }
 
   enchantment(id: number | string): Enchantment | undefined {
@@ -374,13 +377,13 @@ export class RegistryData {
       const entry = this.get(REGISTRY.enchantment, id)
       return entry ? enchantment(entry, this.indexOf(REGISTRY.enchantment, entry.key) ?? -1) : undefined
     }
+    const cached = this.enchantments.get(id)
+    if (cached) return structuredClone(cached)
     const entry = this.byId(REGISTRY.enchantment, id)
     if (!entry) return undefined
-    const cached = this.enchantments.get(id)
-    if (cached) return cached
     const parsed = enchantment(entry, id)
     this.enchantments.set(id, parsed)
-    return parsed
+    return structuredClone(parsed)
   }
 
   damageType(id: number | string): DamageType | undefined {
@@ -388,13 +391,13 @@ export class RegistryData {
       const entry = this.get(REGISTRY.damageType, id)
       return entry ? damageType(entry, this.indexOf(REGISTRY.damageType, entry.key) ?? -1) : undefined
     }
+    const cached = this.damageTypes.get(id)
+    if (cached) return structuredClone(cached)
     const entry = this.byId(REGISTRY.damageType, id)
     if (!entry) return undefined
-    const cached = this.damageTypes.get(id)
-    if (cached) return cached
     const parsed = damageType(entry, id)
     this.damageTypes.set(id, parsed)
-    return parsed
+    return structuredClone(parsed)
   }
 
   tag(registryId: string, tagName: string): RegistryTag | undefined {
@@ -413,5 +416,29 @@ export class RegistryData {
       const entry = this.byId(registryId, id)
       return entry ? [entry] : []
     })
+  }
+}
+
+function copyEntry(entry: RegistryEntry): RegistryEntry {
+  return { key: entry.key, value: entry.value ? copyNbt(entry.value) : null }
+}
+
+function copyNbt(value: NbtValue): NbtValue {
+  switch (value.type) {
+    case "compound":
+      return {
+        type: "compound",
+        value: Object.fromEntries(Object.entries(value.value).map(([key, child]) => [key, copyNbt(child)])),
+      }
+    case "list":
+      return { ...value, value: value.value.map(copyNbt) }
+    case "byteArray":
+      return { type: "byteArray", value: value.value.slice() }
+    case "intArray":
+      return { type: "intArray", value: [...value.value] }
+    case "longArray":
+      return { ...value, value: [...value.value] }
+    default:
+      return { ...value }
   }
 }

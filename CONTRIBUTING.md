@@ -9,7 +9,7 @@ bun run check
 
 `bun run check` is what CI runs: typecheck, lint, unused-file check, formatting and tests. Use `bun run test:coverage` if you want the coverage report. Use `bun run format` and `bun run lint:fix` to fix style issues.
 
-Run `./scripts/integration.sh` with Docker Compose to verify login, dimension changes, and reconnect against a fresh vanilla server. CI runs the same smoke test on pull requests that change packages or the integration setup.
+Run `./scripts/integration.sh` with Java 25+, Bun, curl, sha1sum, and Python 3 installed. It downloads and checksum-verifies the pinned vanilla 26.3 server, starts it locally, waits for readiness, runs the real-server login/inventory/dimension/reconnect smoke test, and cleans up the server. CI runs the same smoke test on pull requests that change packages or the integration setup.
 
 ## Pull requests
 

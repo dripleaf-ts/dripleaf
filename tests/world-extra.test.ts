@@ -95,7 +95,7 @@ describe("block entities", () => {
 
     // state-only changes of the same block keep the entity; replacing the
     // block with a different one (here: air) removes it
-    const chest = Blocks.byName("chest")!
+    const chest = Blocks.byName["chest"]!
     world.setBlockState(2, 4, 3, chest.min)
     world.setBlockEntity({ position: { x: 2, y: 4, z: 3 }, type: 2, nbt })
     world.setBlockState(2, 4, 3, chest.min + 1)

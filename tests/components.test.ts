@@ -11,7 +11,7 @@ import {
 import { ComponentTypes } from "@dripleaf/registry"
 
 const id = (name: string): number => {
-  const value = ComponentTypes.byName(name)?.id
+  const value = ComponentTypes.byName[name]?.id
   if (value === undefined) throw new Error(`no component ${name}`)
   return value
 }
@@ -29,10 +29,10 @@ function text(value: string): NbtValue {
 describe("component registry", () => {
   test("maps ids both ways", () => {
     expect(ComponentTypes.all).toHaveLength(122)
-    expect(ComponentTypes.byId(0)?.name).toBe("custom_data")
-    expect(ComponentTypes.byName("minecraft:custom_data")?.id).toBe(0)
-    expect(ComponentTypes.byName("damage")?.id).toBe(3)
-    expect(ComponentTypes.byId(9999)).toBeUndefined()
+    expect(ComponentTypes.byId[0]?.name).toBe("custom_data")
+    expect(ComponentTypes.byName["minecraft:custom_data"]?.id).toBe(0)
+    expect(ComponentTypes.byName["damage"]?.id).toBe(3)
+    expect(ComponentTypes.byId[9999]).toBeUndefined()
   })
 })
 

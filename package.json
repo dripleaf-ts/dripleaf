@@ -16,11 +16,9 @@
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "check": "bun run typecheck && bun run lint && bun run lint:unused && bun run format:check && bun test",
-    "bench": "bun scripts/bench.ts",
     "docs:api": "typedoc",
     "lint:unused": "knip",
-    "test:coverage": "bun test --coverage",
-    "prepare": "git config core.hooksPath .githooks || true"
+    "test:coverage": "bun test --coverage"
   },
   "devDependencies": {
     "@types/bun": "^1.1.14",

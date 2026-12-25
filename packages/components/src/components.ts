@@ -6,7 +6,7 @@ export class UnsupportedComponentError extends ProtocolError {
   readonly componentId: number
 
   constructor(componentId: number) {
-    const name = ComponentTypes.byId(componentId)?.name
+    const name = ComponentTypes.byId[componentId]?.name
     super(name ? `unsupported data component ${name} (id ${componentId})` : `unknown data component id ${componentId}`)
     this.name = "UnsupportedComponentError"
     this.componentId = componentId
@@ -1695,7 +1695,7 @@ export function readDataComponentPatch(reader: Reader): DataComponentPatch {
 
   for (let i = 0; i < removedCount; i++) {
     const id = reader.readVarInt()
-    if (ComponentTypes.byId(id)?.name === undefined) throw new UnsupportedComponentError(id)
+    if (ComponentTypes.byId[id]?.name === undefined) throw new UnsupportedComponentError(id)
     patch.removed.add(id)
   }
 
@@ -1714,7 +1714,7 @@ export function writeDataComponentPatch(writer: Writer, patch: DataComponentPatc
   }
 
   for (const id of patch.removed) {
-    if (ComponentTypes.byId(id)?.name === undefined) throw new UnsupportedComponentError(id)
+    if (ComponentTypes.byId[id]?.name === undefined) throw new UnsupportedComponentError(id)
     writer.writeVarInt(id)
   }
 }

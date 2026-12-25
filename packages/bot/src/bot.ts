@@ -14,7 +14,7 @@ import { Scoreboard, Statistics } from "./scoreboard"
 import { Advancements } from "./advancements"
 import { WorldEnvironment } from "./world-extra"
 import { WorldEvents } from "./world-events"
-import { EntityViewStore, Villager, type Entity } from "./entity-view"
+import { EntityViewStore, Villager } from "./entity-view"
 import { BlockPrediction } from "./block-prediction"
 import { defaultItemTags, ItemTags, applyUpdateTags } from "./item-tags"
 import { RecipeBook } from "./recipes"
@@ -126,6 +126,7 @@ export class Bot extends Client {
   readonly recipeBook: RecipeBook
   private readonly merchantState: MerchantState
   private pendingVillager: Villager | null = null
+  private activeVillager: Villager | null = null
   lastDamageEvent: ClientEvents["damageEvent"] | null = null
   lastHurtAnimation: ClientEvents["hurtAnimation"] | null = null
   readonly itemCooldowns = new Map<string, number>()
@@ -174,7 +175,7 @@ export class Bot extends Client {
     this.recipeBook = new RecipeBook(this, this.itemTags)
     this.merchantState = new MerchantState(this)
     this.entityViews.bindVillager = (villager) =>
-      villager.attachTrading(this, (v) => {
+      villager.attachTrading(this.merchantState, (v) => {
         this.pendingVillager = v
       })
     this.physicsEnabled = options.physics ?? true
@@ -186,6 +187,7 @@ export class Bot extends Client {
   private resetWorld(): void {
     this.positionKnown = false
     this.dead = false
+    this.cameraEntityId = null
     this.physics.onGround = false
     this.physics.horizontalCollision = false
     this.physics.fallFlying = false
@@ -193,6 +195,8 @@ export class Bot extends Client {
     this.combat.attackSpeed = DEFAULT_ATTACK_SPEED
     this.movementSpeedAttribute = null
     this.maps.clear()
+    this.activeVillager?.clearOffers()
+    this.activeVillager = this.pendingVillager = null
     this.merchantState.reset()
     this.pendingWindowSlots.clear()
     this.vehicleState = null
@@ -212,6 +216,7 @@ export class Bot extends Client {
   private resetSession(): void {
     this.stopPhysics()
     this.resetWorld()
+    this.itemCooldowns.clear()
     this.entityViews.clearPlayers()
     this.itemTags.clear()
     this.scoreboard.reset()
@@ -356,10 +361,7 @@ export class Bot extends Client {
 
     this.on("containerClose", (packet) => {
       this.pendingWindowSlots.delete(packet.containerId)
-      this.merchantState.forget(packet.containerId)
-      for (const entity of this.entities.values()) {
-        if (entity instanceof Villager && entity.containerId === packet.containerId) entity.clearOffers()
-      }
+      this.clearMerchantWindow(packet.containerId)
       this.mountScreenEntityId = null
       this.inventory.windows.delete(packet.containerId)
       this.inventory.stateIds.delete(packet.containerId)
@@ -510,17 +512,20 @@ export class Bot extends Client {
     })
     this.on("merchantOffers", (packet) => {
       this.merchantState.handleOffers(packet)
-      for (const entity of this.entities.values()) {
-        if (entity instanceof Villager && entity.containerId === packet.containerId) entity.receiveOffers(packet)
-      }
     })
     this.on("openScreen", (packet) => {
-      if (this.pendingVillager && packet.menuType === 19) {
-        this.pendingVillager.containerId = packet.containerId
-        this.pendingVillager = null
+      this.activeVillager?.clearOffers()
+      this.merchantState.forget(packet.containerId)
+      const villager = this.pendingVillager
+      this.activeVillager = this.pendingVillager = null
+      if (villager && packet.menuType === 19 && this.entities.get(villager.id) === villager) {
+        villager.containerId = packet.containerId
+        this.activeVillager = villager
       }
     })
     this.on("mountScreenOpen", (packet) => {
+      this.activeVillager?.clearOffers()
+      this.activeVillager = this.pendingVillager = null
       this.mountScreenEntityId = packet.entityId
       this.openContainer = { containerId: packet.containerId, menuType: -3, title: "" }
     })
@@ -602,7 +607,7 @@ export class Bot extends Client {
         for (const snapshot of packet.values) {
           const name =
             this.registryData.byId("minecraft:attribute", snapshot.attribute)?.key ??
-            Attributes.byId(snapshot.attribute)?.name
+            Attributes.byId[snapshot.attribute]?.name
           if (
             name !== "minecraft:attack_speed" &&
             name !== "attack_speed" &&
@@ -686,7 +691,7 @@ export class Bot extends Client {
 
   get heldItemName(): string | null {
     const item = this.heldItem
-    return item ? (Items.byId(item.id)?.name ?? null) : null
+    return item ? (Items.byId[item.id]?.name ?? null) : null
   }
 
   startPhysics(): void {
@@ -735,7 +740,7 @@ export class Bot extends Client {
       left: this.controls.left,
       right: this.controls.right,
     }
-    const typeName = EntityTypes.byId(vehicleEntity.type)?.name ?? ""
+    const typeName = EntityTypes.byId[vehicleEntity.type]?.name ?? ""
     const isBoat = typeName.endsWith("_boat") || typeName.endsWith("_raft")
     const isCart = typeName.includes("minecart")
     const isHorse = /(^|_)(horse|donkey|mule)$/.test(typeName)
@@ -906,12 +911,12 @@ export class Bot extends Client {
     const levels = movementLevelsForEffects(
       active,
       (id) =>
-        this.registryData.byId("minecraft:mob_effect", id)?.key.replace("minecraft:", "") ?? MobEffects.byId(id)?.name,
+        this.registryData.byId("minecraft:mob_effect", id)?.key.replace("minecraft:", "") ?? MobEffects.byId[id]?.name,
     )
     // Depth Strider comes from boots enchantments, not mob effects
     const boots = this.entityState.equipmentOf(this.entityId)?.get(2)
     const depthStriderId = this.registryData.indexOf("minecraft:enchantment", "minecraft:depth_strider")
-    const enchantmentsId = ComponentTypes.byName("enchantments")?.id
+    const enchantmentsId = ComponentTypes.byName["enchantments"]?.id
     const enchantments = boots?.patch.added.get(enchantmentsId ?? -1) as Map<number, number> | undefined
     const depthLevel = depthStriderId !== undefined ? enchantments?.get(depthStriderId) : undefined
     if (depthLevel) levels.depthStrider = depthLevel
@@ -1110,18 +1115,18 @@ export class Bot extends Client {
 
   closeWindow(containerId = this.openContainer?.containerId ?? PLAYER_WINDOW): void {
     close(this, containerId)
+    this.clearMerchantWindow(containerId)
+  }
+
+  private clearMerchantWindow(containerId: number): void {
+    if (this.activeVillager?.containerId === containerId) {
+      this.activeVillager.clearOffers()
+      this.activeVillager = null
+    } else this.merchantState.forget(containerId)
   }
 
   setCreativeSlot(slot: number, item: ItemStack | null): void {
     applyCreativeSlot(this, slot, item)
-  }
-
-  suggestCommands(input: string, limit = 20): string[] {
-    return this.commandRegistry?.suggest(input, limit) ?? []
-  }
-
-  parseCommand(input: string) {
-    return this.commandRegistry?.parse(input) ?? null
   }
 
   private readonly pendingSuggestions = new Map<number, (texts: string[]) => void>()
@@ -1157,21 +1162,6 @@ export class Bot extends Client {
   raycast(distance = 4.5): HitResult | null {
     const eye = { x: this.physics.position.x, y: this.physics.position.y + 1.62, z: this.physics.position.z }
     return raycastFromLook(this.world, eye, this.physics.yaw, this.physics.pitch, distance)
-  }
-
-  blockAtCursor(distance = 4.5) {
-    const hit = this.raycast(distance)
-    return hit ? this.world.getBlock(hit.position.x, hit.position.y, hit.position.z) : null
-  }
-
-  blockAt(pos: Vec3): ReturnType<World["getBlock"]>
-  blockAt(x: number, y: number, z: number): ReturnType<World["getBlock"]>
-  blockAt(a: Vec3 | number, y?: number, z?: number): ReturnType<World["getBlock"]> {
-    return typeof a === "object" ? this.world.getBlock(a.x, a.y, a.z) : this.world.getBlock(a, y!, z!)
-  }
-
-  entity(id: number): Entity | undefined {
-    return this.entities.get(id)
   }
 
   override quit(reason?: string): void {

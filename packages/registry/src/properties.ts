@@ -1492,38 +1492,25 @@ function propertiesOf(stateId: number): Record<string, string> {
 }
 
 
-function propertyOf(stateId: number, key: string): string | undefined {
-  const found = find(stateId)
-  if (!found) return undefined
-  const index = found.schema.keys.indexOf(key)
-  if (index === -1) return undefined
-  const { first, schema } = found
-  const offset = stateId - first
-  return schema.values[index][Math.floor(offset / schema.strides[index]) % schema.values[index].length]
+export class BlockState {
+  constructor(readonly id: number, readonly name: string) {}
+
+  get properties(): Readonly<Partial<Record<string, string>>> {
+    return propertiesOf(this.id)
+  }
+
+  get collisionBoxes(): readonly AABB[] {
+    return blockCollisionBoxes(this.id)
+  }
+
+  get outlineBoxes(): readonly AABB[] {
+    return blockOutlineBoxes(this.id)
+  }
 }
 
+const states: readonly (BlockState | undefined)[] = Array.from({ length: BLOCK_STATE_COUNT }, (_, id) => {
+  const block = Blocks.byStateId[id]
+  return block && new BlockState(id, block.name)
+})
 
-
-export const BlockStates = {
-  count: BLOCK_STATE_COUNT,
-  byId(stateId: number) {
-    return {
-      id: stateId,
-      name: Blocks.byStateId(stateId)?.name ?? "unknown",
-      get properties() {
-        return propertiesOf(stateId)
-      },
-      property(key: string): string | undefined {
-        return propertyOf(stateId, key)
-      },
-      get collisionBoxes(): readonly AABB[] {
-        return blockCollisionBoxes(stateId)
-      },
-      get outlineBoxes(): readonly AABB[] {
-        return blockOutlineBoxes(stateId)
-      },
-    }
-  },
-}
-
-export type BlockState = ReturnType<typeof BlockStates.byId>
+export const BlockStates = { count: states.length, byId: states } as const

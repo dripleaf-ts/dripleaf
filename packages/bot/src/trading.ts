@@ -57,41 +57,43 @@ export function validateOffers(
 }
 
 export class MerchantState {
-  readonly offers = new Map<number, MerchantOffer[]>()
-  readonly selected = new Map<number, number>()
-  villagerLevel = 0
-  villagerXp = 0
-  showProgress = false
-  canRestock = false
-
+  private readonly offerState = new Map<number, MerchantOffer[]>()
+  private readonly details = new Map<number, Readonly<Omit<MerchantOffersValue, "offers" | "containerId">>>()
+  private readonly selectionState = new Map<number, number>()
+  get offers(): ReadonlyMap<number, readonly MerchantOffer[]> {
+    return this.offerState
+  }
+  get selected(): ReadonlyMap<number, number> {
+    return this.selectionState
+  }
   constructor(private readonly host: ContainerHost) {}
 
   forget(containerId: number): void {
-    this.offers.delete(containerId)
-    this.selected.delete(containerId)
+    this.offerState.delete(containerId)
+    this.details.delete(containerId)
+    this.selectionState.delete(containerId)
   }
 
   reset(): void {
-    this.offers.clear()
-    this.selected.clear()
-    this.villagerLevel = 0
-    this.villagerXp = 0
-    this.showProgress = false
-    this.canRestock = false
+    this.offerState.clear()
+    this.selectionState.clear()
+    this.details.clear()
   }
 
   handleOffers(packet: MerchantOffersValue): void {
-    this.offers.set(packet.containerId, packet.offers)
-    this.villagerLevel = packet.villagerLevel
-    this.villagerXp = packet.villagerXp
-    this.showProgress = packet.showProgress
-    this.canRestock = packet.canRestock
-    const current = this.selected.get(packet.containerId)
-    if (current !== undefined && current >= packet.offers.length) this.selected.delete(packet.containerId)
+    this.offerState.set(packet.containerId, packet.offers)
+    const { villagerLevel, villagerXp, showProgress, canRestock } = packet
+    this.details.set(packet.containerId, { villagerLevel, villagerXp, showProgress, canRestock })
+    const current = this.selectionState.get(packet.containerId)
+    if (current !== undefined && current >= packet.offers.length) this.selectionState.delete(packet.containerId)
   }
 
   forContainer(containerId = defaultContainerId(this.host)): MerchantOffer[] {
-    return this.offers.get(containerId) ?? []
+    return this.offerState.get(containerId) ?? []
+  }
+
+  get metadata(): ReadonlyMap<number, Readonly<Omit<MerchantOffersValue, "offers" | "containerId">>> {
+    return this.details
   }
 
   offer(containerId: number, index: number): MerchantOffer | undefined {
@@ -99,7 +101,7 @@ export class MerchantState {
   }
 
   selectedIndex(containerId = defaultContainerId(this.host)): number {
-    return this.selected.get(containerId) ?? -1
+    return this.selectionState.get(containerId) ?? -1
   }
 
   find(containerId: number, predicate: (offer: MerchantOffer) => boolean): number {
@@ -149,7 +151,7 @@ export class MerchantState {
       throw new RangeError(`trade index ${index} out of range (${offers.length} offers)`)
     }
     this.host.connection.send(new PlayServerboundSelectTradePacket({ item: index }))
-    this.selected.set(containerId, index)
+    this.selectionState.set(containerId, index)
   }
 
   trade(containerId: number, index: number, shift = false): void {

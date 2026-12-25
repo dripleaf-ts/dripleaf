@@ -1307,18 +1307,16 @@ const ALL: readonly BlockRange[] = RAW.map(([min, max, name, shape]) => ({
   solid: shape === 1,
 }))
 
-const byNameMap = new Map(ALL.map((b) => [b.name, b]))
-const byStateMap = new Map<number, BlockRange>()
+const byName: Record<string, BlockRange> = Object.create(null)
+const byStateId: (BlockRange | undefined)[] = []
 for (const block of ALL) {
-  for (let id = block.min; id <= block.max; id++) byStateMap.set(id, block)
+  byName[block.name] = block
+  byName[`minecraft:${block.name}`] = block
+  for (let id = block.min; id <= block.max; id++) byStateId[id] = block
 }
 
 export const Blocks = {
   all: ALL,
-  byName(name: string): BlockRange | undefined {
-    return byNameMap.get(name.startsWith("minecraft:") ? name.slice(10) : name)
-  },
-  byStateId(id: number): BlockRange | undefined {
-    return byStateMap.get(id)
-  },
-}
+  byName: byName as Readonly<Partial<Record<string, BlockRange>>>,
+  byStateId: byStateId as readonly (BlockRange | undefined)[],
+} as const

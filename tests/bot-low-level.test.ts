@@ -8,8 +8,8 @@ describe("low level bot actions", () => {
     const bot = createBot({ host: "localhost", auth: new OfflineAuth("LowLevel"), physics: false })
     const sent: { sequence: number }[] = []
     bot.connection.send = (packet) => sent.push(packet.data as { sequence: number })
-    bot.world.chunks.set("0,0", { getBlockState: () => Blocks.byName("stone")!.min } as unknown as Chunk)
-    const block = bot.blockAt(0, 64, 0)!
+    bot.world.chunks.set("0,0", { getBlockState: () => Blocks.byName["stone"]!.min } as unknown as Chunk)
+    const block = bot.world.blockAt(0, 64, 0)!
 
     block.use({ sequence: 13 })
     block.startDigging()
@@ -34,7 +34,7 @@ describe("low level bot actions", () => {
     bot.entityViews.spawn({
       entityId: 7,
       uuid: "villager-uuid",
-      type: EntityTypes.byName("villager")!.id,
+      type: EntityTypes.byName["villager"]!.id,
       x: 1,
       y: 2,
       z: 3,
@@ -59,6 +59,53 @@ describe("low level bot actions", () => {
     expect(sent[2]?.data).toEqual({ entityId: 7, hand: 1, location: { x: 0, y: 0, z: 0 }, sneaking: false })
   })
 
+  test("villagers do not inherit each other's trades when a window id is reused", () => {
+    const bot = createBot({ host: "localhost", physics: false })
+    bot.connection.send = () => {}
+    const villagers = [7, 8].map((entityId) => {
+      bot.entityViews.spawn({
+        entityId,
+        uuid: `villager-${entityId}`,
+        type: EntityTypes.byName.villager!.id,
+        x: 0,
+        y: 0,
+        z: 0,
+        yaw: 0,
+        pitch: 0,
+        velocity: { x: 0, y: 0, z: 0 },
+      })
+      const villager = bot.entities.get(entityId)
+      if (!(villager instanceof Villager)) throw new Error("expected a villager")
+      return villager
+    })
+    const [first, second] = villagers
+    const open = { containerId: 1, menuType: 19, title: "Merchant" }
+    const offers = {
+      containerId: 1,
+      offers: [],
+      villagerLevel: 2,
+      villagerXp: 10,
+      showProgress: true,
+      canRestock: true,
+    }
+    first.open()
+    bot.events.emit("openScreen", open)
+    bot.events.emit("merchantOffers", offers)
+    expect(first.tradeMetadata).toMatchObject({ villagerLevel: 2, villagerXp: 10, canRestock: true })
+    expect(second.tradeMetadata).toBeUndefined()
+
+    second.open()
+    bot.events.emit("openScreen", open)
+    expect(second.tradeMetadata).toBeUndefined()
+    bot.events.emit("merchantOffers", { ...offers, villagerLevel: 4, villagerXp: 30, canRestock: false })
+    expect(second.tradeMetadata).toMatchObject({ villagerLevel: 4, villagerXp: 30, canRestock: false })
+    expect(first.tradeMetadata).toBeUndefined()
+    expect(first.containerId).toBeUndefined()
+
+    bot.closeWindow(1)
+    expect(second.tradeMetadata).toBeUndefined()
+  })
+
   test("automatic ticking can be disabled", () => {
     const bot = createBot({ host: "localhost", auth: new OfflineAuth("LowLevel"), autoPhysics: false })
     expect(bot.autoPhysics).toBe(false)
@@ -71,7 +118,7 @@ describe("low level bot actions", () => {
     bot.entityViews.spawn({
       entityId: 8,
       uuid: "trader",
-      type: EntityTypes.byName("wandering_trader")!.id,
+      type: EntityTypes.byName["wandering_trader"]!.id,
       x: 0,
       y: 0,
       z: 0,
@@ -79,7 +126,7 @@ describe("low level bot actions", () => {
       pitch: 0,
       velocity: { x: 0, y: 0, z: 0 },
     })
-    const trader = bot.entity(8)
+    const trader = bot.entities.get(8)
     if (!(trader instanceof Villager)) throw new Error("trader was not specialized")
     trader.open({ hand: 1, offset: { x: 0.25, y: 0.75, z: 0.1 }, sneaking: true })
     expect(sent[0]).toEqual({

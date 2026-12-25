@@ -5,7 +5,7 @@ import { EntityMetadata } from "../packages/bot/src/entity-metadata"
 import { MetadataLayouts } from "@dripleaf/registry"
 
 const entry = (index: number, value: unknown): MetadataEntry => ({ index, type: 0, value })
-const idOf = (name: string) => EntityTypes.byName(name)!.id
+const idOf = (name: string) => EntityTypes.byName[name]!.id
 
 describe("EntityMetadata", () => {
   test("player fields, inherited flags and camelCase lookup", () => {
@@ -84,7 +84,7 @@ describe("EntityMetadata", () => {
   test("every 26.3 entity type has the base layout", () => {
     expect(EntityTypes.length).toBe(161)
     for (const { name } of EntityTypes.all) {
-      const layout = MetadataLayouts.layout(name)
+      const layout = MetadataLayouts.byName[name] ?? MetadataLayouts.base
       const names = Object.values(layout)
         .flat()
         .map(([field]) => field)

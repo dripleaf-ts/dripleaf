@@ -38,8 +38,8 @@ export class Block {
     private readonly connection?: BlockConnection,
   ) {}
 
-  get properties(): Record<string, string> {
-    return BlockStates.byId(this.stateId).properties
+  get properties(): Readonly<Partial<Record<string, string>>> {
+    return BlockStates.byId[this.stateId]?.properties ?? {}
   }
 
   get attached(): boolean {
@@ -200,16 +200,21 @@ export class World {
     return (this.chunks.get(`${x >> 4},${z >> 4}`)?.sections.length ?? 0) > 0
   }
 
-  getBlock(x: number, y: number, z: number): Block | ContainerBlock | ChestBlock | WorkstationBlock | null {
-    if (y < this.minY || y >= this.minY + this.height) {
-      return new Block(x, y, z, Blocks.byName("air")!.min, "air", false, this.connection)
+  blockAt(pos: Vec3): Block | ContainerBlock | ChestBlock | WorkstationBlock | null
+  blockAt(x: number, y: number, z: number): Block | ContainerBlock | ChestBlock | WorkstationBlock | null
+  blockAt(a: Vec3 | number, y?: number, z?: number): Block | ContainerBlock | ChestBlock | WorkstationBlock | null {
+    const x = typeof a === "number" ? a : a.x
+    const blockY = typeof a === "number" ? y! : a.y
+    const blockZ = typeof a === "number" ? z! : a.z
+    if (blockY < this.minY || blockY >= this.minY + this.height) {
+      return new Block(x, blockY, blockZ, Blocks.byName["air"]!.min, "air", false, this.connection)
     }
-    const chunk = this.chunks.get(`${x >> 4},${z >> 4}`)
+    const chunk = this.chunks.get(`${x >> 4},${blockZ >> 4}`)
     if (!chunk) return null
-    const stateId = chunk.getBlockState(x & 15, y, z & 15)
-    const range = Blocks.byStateId(stateId)
+    const stateId = chunk.getBlockState(x & 15, blockY, blockZ & 15)
+    const range = Blocks.byStateId[stateId]
     const name = range?.name ?? "unknown"
-    const args = [x, y, z, stateId, name, range?.shape === 1] as const
+    const args = [x, blockY, blockZ, stateId, name, range?.shape === 1] as const
     if (name === "chest" || name === "trapped_chest" || name === "ender_chest") {
       return new ChestBlock(...args, this.connection)
     }
@@ -227,13 +232,13 @@ export class World {
     chunk?.setBlockState(x & 15, y, z & 15, stateId)
     // state-only changes (facing, lit, power) keep the block entity;
     // only a different block type loses it
-    if (previous !== undefined && Blocks.byStateId(previous)?.name !== Blocks.byStateId(stateId)?.name) {
+    if (previous !== undefined && Blocks.byStateId[previous]?.name !== Blocks.byStateId[stateId]?.name) {
       this.blockEntities.get(chunkKey)?.delete(localEntityKey(x, y, z))
     }
   }
 
   isSolid(x: number, y: number, z: number): boolean {
-    const block = this.getBlock(x, y, z)
+    const block = this.blockAt(x, y, z)
     return block?.solid ?? false
   }
 

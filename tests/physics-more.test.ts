@@ -60,7 +60,7 @@ function controls(overrides: Partial<Controls> = {}): Controls {
 
 function nameOnlyWorld(names: Record<string, string>): World {
   return {
-    getBlock(x: number, y: number, z: number) {
+    blockAt(x: number, y: number, z: number) {
       const name = names[`${x},${y},${z}`]
       if (!name) return null
       return { x, y, z, stateId: 0, name, solid: false, properties: {} }
@@ -264,6 +264,24 @@ describe("flowing fluid currents", () => {
     const dry = new Physics(testWorld([[0, 0, 0, OAK_SLAB_BOTTOM]]))
     dry.teleport({ x: 0.5, y: 0.4, z: 0.5 })
     expect(dry.inWater).toBe(false)
+  })
+
+  test("fluid checks exclude exact face contact on every axis", () => {
+    for (const block of [
+      [1, 0, 0],
+      [0, 1, 0],
+      [0, 0, 1],
+    ] as const) {
+      const physics = new Physics(testWorld([[...block, WATER_SOURCE]]))
+      physics.teleport({ x: block[0] === 1 ? 0.7 : 0.5, y: block[1] === 1 ? -0.8 : 0, z: block[2] === 1 ? 0.7 : 0.5 })
+      expect(physics.inWater).toBe(false)
+    }
+  })
+
+  test("a fluid surface touching the player's feet is not overlap", () => {
+    const physics = new Physics(testWorld([[0, 0, 0, WATER_SOURCE]]))
+    physics.teleport({ x: 0.5, y: 8 / 9, z: 0.5 })
+    expect(physics.inWater).toBe(false)
   })
 })
 

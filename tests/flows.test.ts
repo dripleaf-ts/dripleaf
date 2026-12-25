@@ -164,6 +164,25 @@ describe("resource packs", () => {
     flows.handle("resource_pack_pop", { id: null })
     expect(flows.resourcePacks.size).toBe(0)
   })
+
+  test("delegates resource-pack replies to an explicit handler in configuration and play", () => {
+    for (const state of ["configuration", "play"] as const) {
+      const { host, sent } = fakeHost({ state })
+      let reply!: (status: number) => void
+      host.handleResourcePack = (_pack, respond) => {
+        reply = respond
+      }
+      const flows = new ProtocolFlows(host)
+      flows.handle("resource_pack_push", pack)
+      expect(sent).toHaveLength(0)
+      reply(ResourcePackStatus.accepted)
+      reply(ResourcePackStatus.failedDownload)
+      expect(sent.map((entry) => (entry.value as { action: number }).action)).toEqual([
+        ResourcePackStatus.accepted,
+        ResourcePackStatus.failedDownload,
+      ])
+    }
+  })
 })
 
 describe("transfer and server metadata", () => {

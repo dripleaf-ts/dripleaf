@@ -34,7 +34,7 @@ const stop = bot.listen("health", ({ health }) => {
 
 The main events: `spawn`, `position`, `health`, `chunk`, `blockChange`, `message`, `chat`, `playerInfo`, `spawnEntity`, `entityMove`, `entityDestroy`, `packet`, `packetError`, `kick`, `end`, `error`, `resourcePack`. `pluginError` fires when one of your listeners throws.
 
-`bot.world` provides the current loaded world, and `bot.world.getBlock(x, y, z)` returns `null` for an unloaded chunk. Block objects describe the state at lookup time; look up the position again when you need current state.
+`bot.world` provides the current loaded world, and `bot.world.blockAt(x, y, z)` (or `bot.world.blockAt(position)`) returns `null` for an unloaded chunk. Block objects describe the state at lookup time; look up the position again when you need current state.
 
 When you need the actual packet, skip `packet` and use the class:
 
@@ -84,7 +84,7 @@ const bot = createBot({ host: "localhost", username: "Explorer" })
 await bot.connect()
 
 const position = { x: 0, y: 64, z: 0 }
-const block = bot.world.getBlock(position.x, position.y, position.z)
+const block = bot.world.blockAt(position)
 if (block) {
   bot.use(observeBlock(position, (stateId) => console.log("server block state:", stateId)))
   block.startDigging()

@@ -59,7 +59,7 @@ const itemSlot = (id: number): RecipeSlotDisplay => ({ kind: 4, item: id })
 const tagSlot = (ids: number[]): RecipeSlotDisplay => ({ kind: 6, tag: { named: false, key: "", values: ids } })
 const namedTagSlot = (key: string): RecipeSlotDisplay => ({ kind: 6, tag: { named: true, key, values: [] } })
 const item = (name: string): number => {
-  const found = Items.byName(name)?.id
+  const found = Items.byName[name]?.id
   if (found === undefined) throw new Error(`no item ${name}`)
   return found
 }

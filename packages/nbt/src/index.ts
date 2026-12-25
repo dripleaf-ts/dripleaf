@@ -122,13 +122,18 @@ function readPayload(reader: Reader, tag: NbtTagType, depth: number): NbtValue {
       return { type: "list", elementType: element, value: values }
     }
     case NbtTag.compound: {
-      const value: Record<string, NbtValue> = {}
+      const value: Record<string, NbtValue> = Object.create(null)
       while (true) {
         const childTag = reader.readU8() as NbtTagType
         if (childTag === NbtTag.end) break
         if (childTag > NbtTag.longArray) throw new ProtocolError(`unknown NBT tag ${childTag}`)
         const name = readNbtString(reader)
-        value[name] = readPayload(reader, childTag, depth + 1)
+        Object.defineProperty(value, name, {
+          value: readPayload(reader, childTag, depth + 1),
+          enumerable: true,
+          writable: true,
+          configurable: true,
+        })
       }
       return { type: "compound", value }
     }
@@ -262,20 +267,19 @@ export function nbtToPlain(tag: NbtValue): unknown {
     case "double":
       return tag.value
     case "long":
-      return Number(tag.value)
+      return tag.value
     case "string":
       return tag.value
     case "byteArray":
       return Buffer.from(tag.value).toString("base64")
     case "intArray":
+      return tag.value
     case "longArray":
-      return tag.value.map(Number)
+      return tag.value
     case "list":
       return tag.value.map(nbtToPlain)
     case "compound": {
-      const out: Record<string, unknown> = {}
-      for (const [key, value] of Object.entries(tag.value)) out[key] = nbtToPlain(value)
-      return out
+      return Object.fromEntries(Object.entries(tag.value).map(([key, value]) => [key, nbtToPlain(value)]))
     }
   }
 }

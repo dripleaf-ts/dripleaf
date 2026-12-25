@@ -156,7 +156,7 @@ function containerLayout(menuType: number, inputs: SlotRegion[], extra: Partial<
   const playerStart = containerSlots
   return {
     menuType,
-    name: Menus.byId(menuType)?.name ?? `menu_${menuType}`,
+    name: Menus.byId[menuType]?.name ?? `menu_${menuType}`,
     containerSlots,
     ...playerRegions(playerStart),
     container: region(0, containerSlots),
@@ -310,7 +310,7 @@ const STACK_1 = new Set([
 ])
 
 function defaultStackSize(item: ItemStack): number {
-  const name = Items.byId(item.id)?.name
+  const name = Items.byId[item.id]?.name
   if (!name) return 64
   if (STACK_16.has(name) || name.endsWith("_sign") || name.endsWith("_hanging_sign") || name.endsWith("_banner"))
     return 16
@@ -397,11 +397,11 @@ function withCount(item: ItemStack, count: number): ItemStack | null {
   return count <= 0 ? null : { id: item.id, count, patch: item.patch }
 }
 
-const BUNDLE_CONTENTS_COMPONENT = ComponentTypes.byName("bundle_contents")?.id
+const BUNDLE_CONTENTS_COMPONENT = ComponentTypes.byName["bundle_contents"]?.id
 
 function isBundleStack(stack: ItemStack | null): boolean {
   if (!stack) return false
-  const name = Items.byId(stack.id)?.name
+  const name = Items.byId[stack.id]?.name
   return name === "bundle" || (name !== undefined && name.endsWith("_bundle"))
 }
 
@@ -514,7 +514,7 @@ export function clickParams(mode: ClickMode, options: ClickOptions = {}): { butt
 // armor slot index by item: 0 helmet, 1 chestplate, 2 leggings, 3 boots
 function armorKindOf(item: ItemStack | null): number {
   if (!item) return -1
-  const name = Items.byId(item.id)?.name
+  const name = Items.byId[item.id]?.name
   if (!name) return -1
   if (name.endsWith("_helmet") || name === "turtle_helmet" || name === "carved_pumpkin") return 0
   if (/_head$/.test(name) || name === "player_head" || name.endsWith("_skull")) return 0
@@ -596,7 +596,7 @@ function itemRoute(
     case ANVIL_MENU:
       return tags.isDurable(item.id) ? [region(0, 1)] : [region(1, 1)]
     case ENCHANTING_MENU:
-      if (Items.byId(item.id)?.name === "lapis_lazuli") return [region(1, 1)]
+      if (Items.byId[item.id]?.name === "lapis_lazuli") return [region(1, 1)]
       return tags.isDurable(item.id) ? [region(0, 1)] : undefined
     case SMITHING_MENU:
       if (tags.isSmithingTemplate(item.id)) return [region(0, 1)]

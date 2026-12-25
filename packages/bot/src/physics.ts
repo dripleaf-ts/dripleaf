@@ -1,4 +1,5 @@
-import { BlockStates, type Vec3 } from "@dripleaf/protocol"
+import { BlockStates, FULL_SHAPE, type Vec3 } from "@dripleaf/protocol"
+import { clipAxis } from "./collision"
 import { DEFAULT_MOVEMENT_MODIFIERS, type MovementModifiers } from "./effects"
 import { fluidFromBlock, type Fluid } from "./fluids"
 import type { Block, World } from "./world"
@@ -67,7 +68,7 @@ function baseName(name: string): string {
 }
 
 function fluidAtBlock(world: World, x: number, y: number, z: number): Fluid {
-  const block = world.getBlock(x, y, z)
+  const block = world.blockAt(x, y, z)
   return block ? fluidFromBlock(block) : EMPTY_FLUID
 }
 
@@ -86,7 +87,7 @@ function blocksMotion(block: Block | null): boolean {
 }
 
 function isFaceSturdy(block: Block, dx: number, dz: number): boolean {
-  for (const box of BlockStates.byId(block.stateId).collisionBoxes) {
+  for (const box of BlockStates.byId[block.stateId]?.collisionBoxes ?? FULL_SHAPE) {
     if (dx !== 0) {
       const onFace = dx > 0 ? box.maxX >= 1 : box.minX <= 0
       if (onFace && box.minY <= 0 && box.maxY >= 1 && box.minZ <= 0 && box.maxZ >= 1) return true
@@ -535,11 +536,11 @@ export class Physics {
     this.lavaHeight = 0
 
     const x0 = Math.floor(this.position.x - HALF_WIDTH)
-    const x1 = Math.floor(this.position.x + HALF_WIDTH)
+    const x1 = Math.ceil(this.position.x + HALF_WIDTH) - 1
     const y0 = Math.floor(this.position.y)
-    const y1 = Math.floor(this.position.y + HEIGHT)
+    const y1 = Math.ceil(this.position.y + HEIGHT) - 1
     const z0 = Math.floor(this.position.z - HALF_WIDTH)
-    const z1 = Math.floor(this.position.z + HALF_WIDTH)
+    const z1 = Math.ceil(this.position.z + HALF_WIDTH) - 1
 
     const push = { x: 0, y: 0, z: 0 }
     let waterCells = 0
@@ -551,7 +552,7 @@ export class Physics {
           const fluid = fluidAtBlock(this.world, x, y, z)
           if (fluid.kind === "empty") continue
           const top = y + fluid.height
-          if (top < this.position.y) continue
+          if (top <= this.position.y) continue
           const depth = top - this.position.y
 
           const flow = this.fluidFlow(x, y, z, fluid.kind)
@@ -603,7 +604,7 @@ export class Physics {
       let height = neighbor.height
       let difference = 0
       if (height === 0) {
-        if (!blocksMotion(this.world.getBlock(nx, blockY, nz))) {
+        if (!blocksMotion(this.world.blockAt(nx, blockY, nz))) {
           const below = fluidAtBlock(this.world, nx, blockY - 1, nz)
           if (below.kind === "empty" || below.kind === kind) {
             height = below.height
@@ -649,7 +650,7 @@ export class Physics {
   ): boolean {
     const neighbor = fluidAtBlock(this.world, blockX, blockY, blockZ)
     if (neighbor.kind === kind) return false
-    const block = this.world.getBlock(blockX, blockY, blockZ)
+    const block = this.world.blockAt(blockX, blockY, blockZ)
     if (!block) return false
     const name = baseName(block.name)
     if (name === "ice" || name === "frosted_ice") return false
@@ -670,7 +671,7 @@ export class Physics {
   }
 
   private refreshBlockState(): void {
-    const block = this.world.getBlock(
+    const block = this.world.blockAt(
       Math.floor(this.position.x),
       Math.floor(this.position.y),
       Math.floor(this.position.z),
@@ -682,7 +683,7 @@ export class Physics {
       return
     }
     this.feetBlockName = baseName(block.name)
-    const below = this.world.getBlock(
+    const below = this.world.blockAt(
       Math.floor(this.position.x),
       Math.floor(this.position.y) - 1,
       Math.floor(this.position.z),
@@ -692,7 +693,7 @@ export class Physics {
   }
 
   private applyBubbleColumn(): void {
-    const above = this.world.getBlock(
+    const above = this.world.blockAt(
       Math.floor(this.position.x),
       Math.floor(this.position.y) + 1,
       Math.floor(this.position.z),
@@ -743,72 +744,7 @@ export class Physics {
       if (axis === "y") this.onGround = false
       return
     }
-    const next = { ...this.position }
-    next[axis] += amount
-
-    const x0 = this.position.x - HALF_WIDTH
-    const x1 = this.position.x + HALF_WIDTH
-    const y0 = this.position.y
-    const y1 = this.position.y + HEIGHT
-    const z0 = this.position.z - HALF_WIDTH
-    const z1 = this.position.z + HALF_WIDTH
-
-    const minX = axis === "x" ? Math.min(this.position.x, next.x) - HALF_WIDTH : x0
-    const maxX = axis === "x" ? Math.max(this.position.x, next.x) + HALF_WIDTH : x1
-    const minY = axis === "y" ? Math.min(this.position.y, next.y) : y0
-    const maxY = axis === "y" ? Math.max(this.position.y, next.y) + HEIGHT : y1
-    const minZ = axis === "z" ? Math.min(this.position.z, next.z) - HALF_WIDTH : z0
-    const maxZ = axis === "z" ? Math.max(this.position.z, next.z) + HALF_WIDTH : z1
-
-    const size = axis === "y" ? HEIGHT : HALF_WIDTH
-    let hit = false
-
-    for (let y = Math.floor(minY) - 1; y <= Math.floor(maxY) + 1; y++) {
-      for (let z = Math.floor(minZ) - 1; z <= Math.floor(maxZ) + 1; z++) {
-        for (let x = Math.floor(minX) - 1; x <= Math.floor(maxX) + 1; x++) {
-          const block = this.world.getBlock(x, y, z)
-          if (!block) continue
-          for (const box of BlockStates.byId(block.stateId).collisionBoxes) {
-            const bx0 = x + box.minX
-            const bx1 = x + box.maxX
-            const by0 = y + box.minY
-            const by1 = y + box.maxY
-            const bz0 = z + box.minZ
-            const bz1 = z + box.maxZ
-
-            if (axis === "x") {
-              if (by1 <= y0 + EPSILON || by0 >= y1 - EPSILON) continue
-              if (bz1 <= z0 + EPSILON || bz0 >= z1 - EPSILON) continue
-            } else if (axis === "y") {
-              if (bx1 <= x0 + EPSILON || bx0 >= x1 - EPSILON) continue
-              if (bz1 <= z0 + EPSILON || bz0 >= z1 - EPSILON) continue
-            } else {
-              if (bx1 <= x0 + EPSILON || bx0 >= x1 - EPSILON) continue
-              if (by1 <= y0 + EPSILON || by0 >= y1 - EPSILON) continue
-            }
-
-            if (amount > 0) {
-              const face = axis === "x" ? bx0 : axis === "y" ? by0 : bz0
-              const behind =
-                axis === "x" ? bx1 <= x0 + EPSILON : axis === "y" ? by1 <= y0 + EPSILON : bz1 <= z0 + EPSILON
-              if (behind) continue
-              const clamped = Math.min(next[axis], face - size)
-              if (clamped === next[axis]) continue
-              next[axis] = clamped
-            } else {
-              const face = axis === "x" ? bx1 : axis === "y" ? by1 : bz1
-              const behind =
-                axis === "x" ? bx0 >= x1 - EPSILON : axis === "y" ? by0 >= y1 - EPSILON : bz0 >= z1 - EPSILON
-              if (behind) continue
-              const clamped = Math.max(next[axis], face + (axis === "y" ? 0 : HALF_WIDTH + EPSILON))
-              if (clamped === next[axis]) continue
-              next[axis] = clamped
-            }
-            hit = true
-          }
-        }
-      }
-    }
+    const { next, hit } = clipAxis(this.world, this.position, axis, amount, HALF_WIDTH, HEIGHT, EPSILON)
 
     if (!hit) {
       this.position = next

@@ -20,6 +20,8 @@ describe("bot connection state", () => {
     bot.recipeBook.settings.craftingOpen = true
     bot.controls.forward = true
     bot.physics.fallFlying = true
+    bot.cameraEntityId = 42
+    bot.itemCooldowns.set("old", Date.now() + 10_000)
     bot.dead = true
     bot.commandRegistry = undefined
 
@@ -35,6 +37,8 @@ describe("bot connection state", () => {
     expect(bot.recipeBook.settings.craftingOpen).toBe(false)
     expect(bot.controls.forward).toBe(false)
     expect(bot.physics.fallFlying).toBe(false)
+    expect(bot.cameraEntityId).toBeNull()
+    expect(bot.itemCooldowns.size).toBe(0)
     expect(bot.dead).toBe(false)
     expect(bot.openContainer).toBeUndefined()
   })

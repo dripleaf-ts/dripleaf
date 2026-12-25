@@ -55,7 +55,7 @@ export class BlockPrediction {
       getBlock: (pos) =>
         pos.y < world.minY || pos.y >= world.minY + world.height
           ? null
-          : (world.getBlock(pos.x, pos.y, pos.z)?.stateId ?? null),
+          : (world.blockAt(pos.x, pos.y, pos.z)?.stateId ?? null),
       setBlock: (pos, stateId) => world.setBlockState(pos.x, pos.y, pos.z, stateId),
     })
   }
@@ -104,7 +104,7 @@ export class BlockPrediction {
   }
 
   predictDig(pos: Vec3, seq?: number): PredictionResult | null {
-    return this.predict(pos, Blocks.byName("air")!.min, seq)
+    return this.predict(pos, Blocks.byName["air"]!.min, seq)
   }
 
   handleBlockUpdate(packet: { position: Vec3; stateId: number }): void {

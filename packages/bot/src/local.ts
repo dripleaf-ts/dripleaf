@@ -32,11 +32,11 @@ import {
   type MovementEffectLevels,
 } from "./effects"
 import { defaultControls, Physics, type Controls, type PushableEntity } from "./physics"
-import { World, type Block, type BlockEntity } from "./world"
+import { World, type BlockEntity } from "./world"
 
 export type LocalControlName = keyof Controls
 
-const PLAYER_ENTITY_TYPE = EntityTypes.byName("player")!.id
+const PLAYER_ENTITY_TYPE = EntityTypes.byName["player"]!.id
 
 const PLAYER_SLOTS = 46
 
@@ -314,8 +314,9 @@ export class LocalClient {
     next.pitch = old.pitch
     next.onGround = old.onGround
     next.horizontalCollision = old.horizontalCollision
-    next.fallDistance = old.fallDistance
-    next.fallFlying = old.fallFlying
+    next.noclip = old.noclip
+    next.flying = old.flying
+    next.airSupply = old.airSupply
     next.fastLava = old.fastLava
     next.waterPushFactor = old.waterPushFactor
     next.lavaPushFactor = old.lavaPushFactor
@@ -381,15 +382,11 @@ export class LocalClient {
 
   setBlock(x: number, y: number, z: number, block: number | string): void {
     const stateId = typeof block === "string" ? resolveStateId(block) : block
-    const previous = this.world.getBlock(x, y, z)?.stateId ?? null
+    const previous = this.world.blockAt(x, y, z)?.stateId ?? null
     this.ensureChunk(x, z)
     this.world.setBlockState(x, y, z, stateId)
-    const name = BlockStates.byId(stateId).name
+    const name = BlockStates.byId[stateId]?.name ?? "unknown"
     this.events.emit("blockChange", { position: { x, y, z }, stateId, name, previous })
-  }
-
-  getBlock(x: number, y: number, z: number): Block | null {
-    return this.world.getBlock(x, y, z)
   }
 
   teleport(position: Vec3): void {
@@ -430,10 +427,6 @@ export class LocalClient {
     if (!this.entities.delete(id)) return false
     this.events.emit("entityRemove", { id })
     return true
-  }
-
-  entity(id: number): LocalEntity | undefined {
-    return this.entities.get(id)
   }
 
   moveEntity(id: number, position: Vec3, velocity?: Vec3): void {
@@ -500,7 +493,7 @@ export class LocalClient {
 
   get heldItemName(): string | null {
     const item = this.heldItem
-    return item ? (Items.byId(item.id)?.name ?? null) : null
+    return item ? (Items.byId[item.id]?.name ?? null) : null
   }
 
   selectSlot(slot: number): void {
@@ -531,11 +524,6 @@ export class LocalClient {
     if (this.effects.delete(id)) this.events.emit("effectChange", { id, amplifier: null })
   }
 
-  getEffect(id: number): LocalEffect | undefined {
-    const effect = this.effects.get(id)
-    return effect ? { ...effect } : undefined
-  }
-
   setAttribute(name: string, value: number): void {
     if (!Number.isFinite(value)) throw new RangeError(`attribute ${name} must be finite, got ${value}`)
     this.attributes.set(name, value)
@@ -544,10 +532,6 @@ export class LocalClient {
 
   removeAttribute(name: string): void {
     this.attributes.delete(name)
-  }
-
-  getAttribute(name: string): number | undefined {
-    return this.attributes.get(name)
   }
 
   damage(amount: number): void {
@@ -568,6 +552,9 @@ export class LocalClient {
     this.health = this.maxHealth
     this.effects.clear()
     this.physics.velocity = { x: 0, y: 0, z: 0 }
+    this.physics.fallDistance = 0
+    this.physics.fallDamage = 0
+    this.physics.fallFlying = false
     this.events.emit("respawn", { position: { ...this.physics.position } })
   }
 
@@ -679,7 +666,7 @@ export class LocalClient {
 function resolveStateId(block: string): number {
   const name = block.startsWith("minecraft:") ? block.slice(10) : block
   const base = name.includes("[") ? name.slice(0, name.indexOf("[")) : name
-  const range = Blocks.byName(base)
+  const range = Blocks.byName[base]
   if (!range) throw new Error(`unknown block: ${block}`)
   return range.min
 }

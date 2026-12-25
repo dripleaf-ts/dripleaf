@@ -56,7 +56,7 @@ export function fluidFromBlock(block: Pick<Block, "name" | "stateId"> & Partial<
 }
 
 export function fluidAt(world: World, x: number, y: number, z: number): Fluid {
-  const block = world.getBlock(x, y, z)
+  const block = world.blockAt(x, y, z)
   return block ? fluidFromBlock(block) : EMPTY
 }
 

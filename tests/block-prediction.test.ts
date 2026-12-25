@@ -21,7 +21,7 @@ function testWorld(blocks: [number, number, number, number][] = []): World {
 }
 
 function state(world: World, x: number, y: number, z: number): number | null {
-  return world.getBlock(x, y, z)?.stateId ?? null
+  return world.blockAt(x, y, z)?.stateId ?? null
 }
 
 function upHit(x: number, y: number, z: number): HitResult {
@@ -133,7 +133,7 @@ describe("block prediction", () => {
     ])
     const prediction = new BlockPrediction(
       {
-        getBlock: (pos) => world.getBlock(pos.x, pos.y, pos.z)?.stateId ?? null,
+        getBlock: (pos) => world.blockAt(pos.x, pos.y, pos.z)?.stateId ?? null,
         setBlock: (pos, stateId) => world.setBlockState(pos.x, pos.y, pos.z, stateId),
       },
       { maxPending: 2 },
