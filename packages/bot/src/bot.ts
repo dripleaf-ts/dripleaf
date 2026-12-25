@@ -740,11 +740,11 @@ export class Bot extends Client {
       containerId: active.containerId,
       menuType: active.menuType,
       click: (slot, mode, options) => {
-        if (this.openContainer?.containerId !== active.containerId) throw new Error("window is no longer active")
+        if (this.openContainer !== active) throw new Error("window is no longer active")
         return clickWindow(this, slot, mode, options, active.containerId)
       },
       close: () => {
-        if (this.openContainer?.containerId !== active.containerId) return
+        if (this.openContainer !== active) return
         close(this, active.containerId)
         this.clearMerchantWindow(active.containerId)
       },

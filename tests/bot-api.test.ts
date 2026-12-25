@@ -37,7 +37,9 @@ describe("bot inventory API", () => {
 
     bot.openContainer = { containerId: 4, menuType: 0, title: "Chest" }
     const oldWindow = bot.window!
-    bot.openContainer = { containerId: 5, menuType: 0, title: "Chest" }
+    bot.openContainer = { containerId: 4, menuType: 0, title: "Replacement chest" }
     expect(() => oldWindow.click(0, ClickMode.Left)).toThrow("window is no longer active")
+    oldWindow.close()
+    expect(bot.window?.containerId).toBe(4)
   })
 })
