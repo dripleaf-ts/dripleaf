@@ -9,8 +9,7 @@ export interface SwarmBot {
   readonly options?: { username?: string }
   readonly id?: string | number
   chat(message: string): void
-  setControlState(name: ControlName, state: boolean): void
-  movement?: { setControls(controls: Partial<Record<ControlName, boolean>>): void }
+  movement: { setControls(controls: Partial<Record<ControlName, boolean>>): void }
   look(yaw: number, pitch: number): void
   quit(reason?: string): void
   on<K extends SwarmEventName>(event: K, listener: (value: ClientEvents[K]) => void): unknown
@@ -113,7 +112,7 @@ export class Swarm<B extends SwarmBot = Bot> {
   }
 
   broadcastControl(name: ControlName, state: boolean): void {
-    this.each((bot) => bot.setControlState(name, state))
+    this.each((bot) => bot.movement.setControls({ [name]: state }))
   }
 
   broadcastLook(yaw: number, pitch: number): void {

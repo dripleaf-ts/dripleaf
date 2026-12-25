@@ -177,11 +177,11 @@ The `packet` event emits decoded packet _instances_ for known packets (raw info 
 
 The bot ticks at 20 Hz by default (`physics: false` disables simulation but keeps tick-end packets; `autoPhysics: false` stops the loop until `bot.startPhysics()`).
 
-- `bot.setControlState(name, state)` — `forward|backward|left|right|jump|sprint|sneak`. Sent immediately as a player-input packet.
-- `bot.clearControlStates()`
+- `bot.movement.setControls({ forward: true, sprint: true })` — update any of `forward`, `backward`, `left`, `right`, `jump`, `sprint`, and `sneak` in one player-input packet.
+- `bot.movement.clearControls()` — release all controls.
 - `bot.look(yaw, pitch)` / `bot.lookAt(point)` — set view (pitch clamped to ±90).
-- `bot.setFlying(flying)` — creative flight toggle (spectator always flies). Jump = up, sneak = down while flying.
-- `bot.startFallFlying()` → `boolean` — start gliding if airborne (also clears automatically on landing).
+- `bot.movement.setFlying(flying)` — creative flight toggle (spectator always flies). Jump = up, sneak = down while flying.
+- `bot.movement.startFallFlying()` → `boolean` — start gliding if airborne (also clears automatically on landing).
 - `bot.teleportToEntity(uuid)` / `bot.spectate(entityId | null)` — spectator camera actions (spectator gamemode).
 
 While riding, player walking is replaced by vehicle handling: boats simulate locally (`tickBoat`), minecarts and living mounts follow the server-tracked position, horses jump with the vanilla charge sequence (hold jump, release). Note: dedicated 26.3 servers currently never execute horse jumps (server-side regression in Mojang's build — affects vanilla clients too).

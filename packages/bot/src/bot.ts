@@ -889,18 +889,6 @@ export class Bot extends Client {
     this.lastSent = { ...physics.position, yaw: physics.yaw, pitch: physics.pitch }
   }
 
-  setControlState(name: ControlName, state: boolean): void {
-    this.controls[name] = state
-    if (name === "sprint" && state !== this.sprinting) {
-      this.sprinting = state
-      this.sendPlayerCommand(state ? 1 : 2)
-    }
-    if (name === "sneak" && state !== this.sneaking) {
-      this.sneaking = state
-    }
-    this.sendPlayerInput()
-  }
-
   readonly movement = {
     setControls: (controls: Partial<Record<ControlName, boolean>>): void => {
       for (const [name, state] of Object.entries(controls) as [ControlName, boolean][]) {
@@ -924,17 +912,16 @@ export class Bot extends Client {
         sneak: false,
       })
     },
-    startFallFlying: (): void => {
-      this.physics.fallFlying = true
-      this.sendPlayerCommand(8)
+    setFlying: (flying: boolean): void => {
+      this.userFlying = flying
+      this.physics.flying = flying || this.gameMode === "spectator"
+      this.connection.send(new PlayServerboundPlayerAbilitiesPacket({ flying: this.physics.flying }))
     },
-    stopFallFlying: (): void => {
-      this.physics.fallFlying = false
+    startFallFlying: (): boolean => {
+      if (!this.physics.startFallFlying()) return false
+      this.sendPlayerCommand(6)
+      return true
     },
-  }
-
-  clearControlStates(): void {
-    for (const key of Object.keys(this.controls) as ControlName[]) this.setControlState(key, false)
   }
 
   private movementEffectLevels(): MovementEffectLevels {
@@ -1041,19 +1028,6 @@ export class Bot extends Client {
   }
 
   private userFlying = false
-
-  setFlying(flying: boolean): void {
-    this.userFlying = flying
-    this.physics.flying = flying || this.gameMode === "spectator"
-    this.connection.send(new PlayServerboundPlayerAbilitiesPacket({ flying: this.physics.flying }))
-  }
-
-  startFallFlying(): boolean {
-    if (!this.physics.startFallFlying()) return false
-    // 26.3 PlayerCommand.Action.START_FALL_FLYING = 6
-    this.sendPlayerCommand(6)
-    return true
-  }
 
   clickContainerButton(buttonId: number, containerId = this.openContainer?.containerId ?? PLAYER_WINDOW): void {
     this.connection.send(new PlayServerboundContainerButtonClickPacket({ containerId, buttonId }))
