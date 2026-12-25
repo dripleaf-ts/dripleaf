@@ -2,7 +2,7 @@ import { expect, test } from "bun:test"
 import { createBot, PlayClientboundPlayerPositionPacket, PositionUpdate, Writer } from "dripleaf"
 
 test("resolves relative position and velocity before confirming and notifying the bot", () => {
-  const bot = createBot({ host: "localhost", physics: false })
+  const bot = createBot({ host: "localhost", physics: "disabled" })
   bot.state = "play"
   bot.position = { x: 10, y: 60, z: -4 }
   bot.velocity = { x: 1, y: 2, z: 3 }
@@ -25,7 +25,7 @@ test("resolves relative position and velocity before confirming and notifying th
 })
 
 test("rotates previous velocity when the teleport requests it", () => {
-  const bot = createBot({ host: "localhost", physics: false })
+  const bot = createBot({ host: "localhost", physics: "disabled" })
   bot.state = "play"
   bot.velocity = { x: 1, y: 0, z: 0 }
   bot.connection.send = () => {}

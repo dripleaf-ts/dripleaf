@@ -156,7 +156,7 @@ describe("world environment", () => {
 })
 
 test("Bot clears world caches and applies dimension settings on respawn", () => {
-  const bot = createBot({ host: "localhost", physics: false })
+  const bot = createBot({ host: "localhost", physics: "disabled" })
   bot.state = "play"
   const respawnIn = (name: string) => {
     const packet = new PlayClientboundRespawnPacket({

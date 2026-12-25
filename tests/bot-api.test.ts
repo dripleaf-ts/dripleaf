@@ -5,7 +5,7 @@ import { Items } from "@dripleaf/protocol"
 
 describe("bot inventory API", () => {
   test("uses typed inventory clicks and rejects compound quick-craft clicks", () => {
-    const bot = new Bot({ host: "localhost", username: "InventoryBot", physics: false })
+    const bot = new Bot({ host: "localhost", username: "InventoryBot", physics: "disabled" })
     const sent: { name: string; data: unknown }[] = []
     bot.connection.send = (packet) => sent.push({ name: packet.name, data: packet.data })
 
@@ -17,7 +17,7 @@ describe("bot inventory API", () => {
   })
 
   test("sends quick-craft through inventory.drag", () => {
-    const bot = new Bot({ host: "localhost", username: "DragBot", physics: false })
+    const bot = new Bot({ host: "localhost", username: "DragBot", physics: "disabled" })
     const sent: { name: string; data: unknown }[] = []
     bot.connection.send = (packet) => sent.push({ name: packet.name, data: packet.data })
 
@@ -30,7 +30,7 @@ describe("bot inventory API", () => {
   })
 
   test("exposes item definitions and protects replacement windows from stale handles", () => {
-    const bot = new Bot({ host: "localhost", username: "WindowBot", physics: false })
+    const bot = new Bot({ host: "localhost", username: "WindowBot", physics: "disabled" })
     bot.inventory.slots[36] = { id: Items.byName.stone!.id, count: 1, patch: { added: new Map(), removed: new Set() } }
     expect(bot.inventory.held?.item.name).toBe("stone")
     expect(bot.window).toBeUndefined()

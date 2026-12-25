@@ -5,7 +5,7 @@ import type { Chunk } from "../packages/bot/src/chunk"
 
 describe("low level bot actions", () => {
   test("explicit block sequence advances the shared allocator", () => {
-    const bot = createBot({ host: "localhost", auth: new OfflineAuth("LowLevel"), physics: false })
+    const bot = createBot({ host: "localhost", auth: new OfflineAuth("LowLevel"), physics: "disabled" })
     const sent: { sequence: number }[] = []
     bot.connection.send = (packet) => sent.push(packet.data as { sequence: number })
     bot.world.chunks.set("0,0", { getBlockState: () => Blocks.byName["stone"]!.min } as unknown as Chunk)
@@ -19,7 +19,7 @@ describe("low level bot actions", () => {
   })
 
   test("raw connection sends packets", () => {
-    const bot = createBot({ host: "localhost", auth: new OfflineAuth("LowLevel"), physics: false })
+    const bot = createBot({ host: "localhost", auth: new OfflineAuth("LowLevel"), physics: "disabled" })
     const sent: { name: string; data: unknown }[] = []
     bot.connection.send = (packet) => sent.push({ name: packet.name, data: packet.data })
 
@@ -28,7 +28,7 @@ describe("low level bot actions", () => {
   })
 
   test("villager open sends an interact packet immediately", () => {
-    const bot = createBot({ host: "localhost", auth: new OfflineAuth("LowLevel"), physics: false })
+    const bot = createBot({ host: "localhost", auth: new OfflineAuth("LowLevel"), physics: "disabled" })
     const sent: { name: string; data: unknown }[] = []
     bot.connection.send = (packet) => sent.push({ name: packet.name, data: packet.data })
     bot.events.emit("spawnEntity", {
@@ -61,7 +61,7 @@ describe("low level bot actions", () => {
   })
 
   test("villagers do not inherit each other's trades when a window id is reused", () => {
-    const bot = createBot({ host: "localhost", physics: false })
+    const bot = createBot({ host: "localhost", physics: "disabled" })
     bot.connection.send = () => {}
     const villagers = [7, 8].map((entityId) => {
       bot.events.emit("spawnEntity", {
@@ -109,13 +109,41 @@ describe("low level bot actions", () => {
     expect(second.tradeMetadata).toBeUndefined()
   })
 
-  test("automatic ticking can be disabled", () => {
-    const bot = createBot({ host: "localhost", auth: new OfflineAuth("LowLevel"), autoPhysics: false })
-    expect(bot.autoPhysics).toBe(false)
+  test("manual physics does not start ticking automatically", () => {
+    const bot = createBot({ host: "localhost", auth: new OfflineAuth("LowLevel"), physics: "manual" })
+    expect(bot.physicsMode).toBe("manual")
+    expect(bot.startPhysics()).toBeUndefined()
+    bot.stopPhysics()
+  })
+
+  test("physics defaults to automatic", () => {
+    const bot = createBot({ host: "localhost", auth: new OfflineAuth("LowLevel") })
+    expect(bot.physicsMode).toBe("automatic")
+  })
+
+  test("disabled physics keeps protocol ticks without advancing local state", () => {
+    const bot = createBot({ host: "localhost", auth: new OfflineAuth("LowLevel"), physics: "disabled" })
+    const sent: string[] = []
+    bot.connection.send = (packet) => sent.push(packet.name)
+    bot.events.emit("position", {
+      x: 0,
+      y: 64,
+      z: 0,
+      yaw: 0,
+      pitch: 0,
+      dx: 0,
+      dy: 0,
+      dz: 0,
+      flags: 0,
+      teleportId: 0,
+    })
+    bot.startPhysics()
+    expect(bot.physics.position).toEqual({ x: 0, y: 64, z: 0 })
+    bot.stopPhysics()
   })
 
   test("wandering traders expose open with precise interaction options", () => {
-    const bot = createBot({ host: "localhost", auth: new OfflineAuth("LowLevel"), physics: false })
+    const bot = createBot({ host: "localhost", auth: new OfflineAuth("LowLevel"), physics: "disabled" })
     const sent: { name: string; data: unknown }[] = []
     bot.connection.send = (packet) => sent.push({ name: packet.name, data: packet.data })
     bot.events.emit("spawnEntity", {
@@ -140,7 +168,7 @@ describe("low level bot actions", () => {
   })
 
   test("death does not schedule an automatic respawn", () => {
-    const bot = createBot({ host: "localhost", auth: new OfflineAuth("LowLevel"), physics: false })
+    const bot = createBot({ host: "localhost", auth: new OfflineAuth("LowLevel"), physics: "disabled" })
     const sent: string[] = []
     bot.connection.send = (packet) => sent.push(packet.name)
     bot.events.emit("health", { health: 0, food: 0, saturation: 0 })
