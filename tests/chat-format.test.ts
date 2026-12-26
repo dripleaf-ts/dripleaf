@@ -66,7 +66,7 @@ describe("network chat encoding", () => {
     const id = "00112233-4455-6677-8899-aabbccddeeff"
     for (const operation of [0, 3]) {
       const packet = new PlayClientboundBossEventPacket({ id, operation })
-      expect(PlayClientboundBossEventPacket.fromBuffer(packet.toBuffer()).data.name).toEqual({ text: "" })
+      expect(PlayClientboundBossEventPacket.fromBuffer(packet.toBuffer()).data.name).toBe("")
     }
   })
 })

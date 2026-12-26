@@ -374,6 +374,7 @@ export class Bot extends Client {
 
     this.on("inventory", (packet) => {
       this.inventory.stateIds.set(packet.windowId, packet.stateId)
+      this.inventory.cursor = packet.carriedItem
       if (packet.windowId === PLAYER_WINDOW) {
         this.inventory.slots = packet.slots.slice()
         for (let slot = 9; slot <= 44; slot++) this.syncPlayerSlot(slot)

@@ -48,7 +48,25 @@ function writeValue(value: unknown): NbtValue {
   }
   if (value && typeof value === "object") {
     const entries = Object.entries(value).filter(([, field]) => field !== undefined && field !== null)
-    return { type: "compound", value: Object.fromEntries(entries.map(([key, field]) => [key, writeValue(field)])) }
+    return {
+      type: "compound",
+      value: Object.fromEntries(
+        entries.map(([key, field]) => {
+          // Vanilla's show_entity hover codec stores a UUID as four NBT ints.
+          if (
+            key === "uuid" &&
+            "action" in value &&
+            value.action === "show_entity" &&
+            Array.isArray(field) &&
+            field.length === 4 &&
+            field.every((part) => Number.isInteger(part) && part >= -0x80000000 && part <= 0x7fffffff)
+          ) {
+            return [key, { type: "intArray", value: field } satisfies NbtValue]
+          }
+          return [key, writeValue(field)]
+        }),
+      ),
+    }
   }
   throw new TypeError("chat component contains an unsupported NBT value")
 }
@@ -58,5 +76,5 @@ export function readChat(reader: Reader): ChatComponent {
 }
 
 export function writeChat(writer: Writer, value: ChatComponent): void {
-  writeAnonymousNbt(writer, writeValue(typeof value === "string" ? { text: value } : value))
+  writeAnonymousNbt(writer, writeValue(value))
 }

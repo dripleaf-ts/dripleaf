@@ -144,6 +144,7 @@ export interface InventoryEvent {
   windowId: number
   slots: (ItemStack | null)[]
   stateId: number
+  carriedItem: ItemStack | null
 }
 
 export interface SlotEvent {
