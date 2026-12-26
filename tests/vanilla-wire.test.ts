@@ -11,6 +11,8 @@ import {
   PlayServerboundCustomClickActionPacket,
   ConfigurationServerboundCustomClickActionPacket,
   PlayClientboundSystemChatPacket,
+  PlayClientboundServerDataPacket,
+  PlayClientboundContainerSetContentPacket,
   PlayServerboundContainerClickPacket,
   type ItemStack,
 } from "dripleaf"
@@ -22,6 +24,33 @@ const systemChat = Buffer.from(
 const containerClick = Buffer.from("0211000500000100050197080101039915c56e00019708010115c336cec200", "hex")
 
 describe("vanilla 26.3 packet fixtures", () => {
+  test("round-trips the carried item at the end of a container snapshot", () => {
+    const frame = Buffer.from("0211010003010000", "hex")
+    const packet = PlayClientboundContainerSetContentPacket.fromBuffer(frame)
+    expect(packet.data).toMatchObject({ windowId: 2, stateId: 17, slots: [null], carriedItem: { id: 1, count: 3 } })
+    expect(Buffer.from(packet.toBuffer())).toEqual(frame)
+  })
+
+  test("round-trips a plain-text server MOTD", () => {
+    const frame = Buffer.from("08000548656c6c6f00", "hex")
+    const packet = PlayClientboundServerDataPacket.fromBuffer(frame)
+    expect(packet.data).toEqual({ motd: "Hello", icon: null })
+    expect(Buffer.from(packet.toBuffer())).toEqual(frame)
+  })
+
+  test("round-trips the NBT int-array UUID in an entity hover event", () => {
+    const frame = Buffer.from(
+      "0a080004746578740004416c65780a000b686f7665725f6576656e740800046e616d650004416c6578080006616374696f6e000b73686f775f656e74697479080002696400106d696e6563726166743a706c617965720b000475756964000000042a80c56ca35e301287bbca4b7b31e38b000000",
+      "hex",
+    )
+    const packet = PlayClientboundSystemChatPacket.fromBuffer(frame)
+    expect(packet.data.content).toMatchObject({
+      text: "Alex",
+      hover_event: { action: "show_entity", id: "minecraft:player" },
+    })
+    expect(Buffer.from(packet.toBuffer())).toEqual(frame)
+  })
+
   test("decodes and encodes rich system chat with mixed arguments, styles and supplementary text", () => {
     const data = {
       content: {

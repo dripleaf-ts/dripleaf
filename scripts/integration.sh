@@ -66,4 +66,16 @@ if [[ "$ready" != true ]]; then
 fi
 
 cd "$root"
-DRIPLEAF_INTEGRATION=1 MC_HOST=127.0.0.1 MC_PORT="$port" bun test tests/integration/join.test.ts
+if [[ ${1:-} == --packet-parity ]]; then
+  (
+    cd "$work"
+    classpath="versions/26.3/server-26.3.jar:$(find libraries -name '*.jar' | paste -sd:)"
+    if ! java -cp "$classpath" net.minecraft.data.Main --reports --output reports >reports.log 2>&1; then
+      cat reports.log >&2
+      exit 1
+    fi
+  )
+  bun scripts/packet-parity.ts "$work/reports/reports/packets.json" "$port"
+else
+  DRIPLEAF_INTEGRATION=1 MC_HOST=127.0.0.1 MC_PORT="$port" bun test tests/integration/join.test.ts
+fi
