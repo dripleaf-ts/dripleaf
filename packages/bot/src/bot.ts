@@ -950,13 +950,19 @@ export class Bot extends Client {
         }
       }
       this.physics.tick(this.controls)
-      const pushables = [...this.entities.values()].map((entity) => ({
-        id: entity.id,
-        position: entity.position,
-        velocity: entity.velocity,
-        width: 0.6,
-        height: 1.8,
-      }))
+      const position = this.physics.position
+      const pushables = []
+      for (const entity of this.entities.values()) {
+        if (
+          entity.id === this.entityId ||
+          Math.abs(position.x - entity.position.x) >= 0.6 ||
+          Math.abs(position.z - entity.position.z) >= 0.6 ||
+          position.y >= entity.position.y + 1.8 ||
+          position.y + 1.8 <= entity.position.y
+        )
+          continue
+        pushables.push({ id: entity.id, position: entity.position, velocity: entity.velocity, width: 0.6, height: 1.8 })
+      }
       const pushed = this.physics.applyEntityPushing(
         this.physics.position,
         this.physics.velocity,

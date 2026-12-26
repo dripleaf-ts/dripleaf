@@ -1,4 +1,4 @@
-import { Reader } from "@dripleaf/protocol"
+import { BlockStates, Reader } from "@dripleaf/protocol"
 
 export interface PalettedContainer {
   bits: number
@@ -129,10 +129,7 @@ export class Chunk {
     // accumulating dead entries
     if (stateId === paletted) this.overrides.delete(index)
     else this.overrides.set(index, stateId)
-    if (section) {
-      if (current === 0 && stateId !== 0) section.blockCount++
-      else if (current !== 0 && stateId === 0) section.blockCount--
-    }
+    if (section) section.blockCount += Number(!isAir(stateId)) - Number(!isAir(current))
   }
 
   getBiome(x: number, y: number, z: number): number | null {
@@ -151,6 +148,11 @@ export class Chunk {
       if (biomes && section) section.biomes = biomes
     }
   }
+}
+
+function isAir(stateId: number): boolean {
+  const name = BlockStates.byId[stateId]?.name
+  return name === "air" || name === "cave_air" || name === "void_air"
 }
 
 function readPaletted(container: PalettedContainer, index: number): number {

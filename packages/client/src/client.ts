@@ -560,6 +560,10 @@ export class Client {
         cleanup()
         reject(options.signal?.reason ?? new Error("aborted"))
       }
+      this.loadingCleanups?.push(() => {
+        cleanup()
+        reject(new Error("plugin unloaded"))
+      })
       const timer = setTimeout(() => {
         cleanup()
         reject(new Error(`timed out waiting for ${String(event)}`))

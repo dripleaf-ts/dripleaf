@@ -751,6 +751,14 @@ describe("minecarts", () => {
     expect(minecart.railKind).toBe("detector")
     expect(railUnder(world, minecart.position)?.info.shape).toBe("east_west")
   })
+
+  test("rail metadata clears on the tick the cart leaves the rail", () => {
+    const minecart = cart({ railKind: "normal", railDirection: { x: 0, z: 1 }, onRail: true })
+    tickMinecart(minecart, testWorld())
+    expect(minecart.onRail).toBe(false)
+    expect(minecart.railKind).toBeUndefined()
+    expect(minecart.railDirection).toBeUndefined()
+  })
 })
 
 describe("boat bubble columns and damage", () => {
@@ -854,5 +862,14 @@ describe("vehicle vs entity blocking", () => {
 
     expect(cart.position.z).toBeLessThan(0.5)
     expect(cart.velocity.z).toBe(0)
+  })
+
+  test("entity separation cannot push a vehicle through a wall", () => {
+    const world = testWorld([[0, 0, 0, STONE]])
+    const cart = vehicle({ position: { x: 1.5, y: 0, z: 0.5 }, velocity: { x: 0, y: 0, z: 0 } })
+    const other = { id: 2, position: { x: 1.9, y: 0, z: 0.5 }, width: 0.6, height: 1.8 }
+
+    expect(blockVehicleAgainstEntities(cart, [other], [], world)).toBe(true)
+    expect(cart.position.x).toBeGreaterThanOrEqual(1.49)
   })
 })

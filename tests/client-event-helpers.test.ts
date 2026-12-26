@@ -73,4 +73,34 @@ describe("client event helpers", () => {
     client.events.emit("packet", new PlayClientboundSetHealthPacket({ health: 7, food: 20, saturation: 1 }))
     expect(received).toEqual([7])
   })
+
+  test("plugin unload cancels waitFor and releases its listeners", async () => {
+    const client = new Client({ host: "localhost" })
+    let pending!: Promise<unknown>
+    const plugin = (target: Client) => {
+      pending = target.waitFor("health", { timeout: 60_000 })
+    }
+    client.use(plugin)
+    expect(client.events.listenerCount("health")).toBe(1)
+    expect(client.events.listenerCount("end")).toBe(1)
+
+    client.unloadPlugin(plugin)
+    await expect(pending).rejects.toThrow("plugin unloaded")
+    expect(client.events.listenerCount("health")).toBe(0)
+    expect(client.events.listenerCount("end")).toBe(0)
+  })
+
+  test("failed plugin setup cancels waitFor", async () => {
+    const client = new Client({ host: "localhost" })
+    let pending!: Promise<unknown>
+    const plugin = (target: Client) => {
+      pending = target.waitFor("health", { timeout: 60_000 })
+      throw new Error("setup failed")
+    }
+
+    expect(() => client.use(plugin)).toThrow("setup failed")
+    await expect(pending).rejects.toThrow("plugin unloaded")
+    expect(client.events.listenerCount("health")).toBe(0)
+    expect(client.events.listenerCount("end")).toBe(0)
+  })
 })
