@@ -110,7 +110,7 @@ export function applyVehicleMovement(
     options.height ?? vehicle.height ?? VEHICLE_HEIGHT,
     options.stepHeight ?? vehicle.stepHeight ?? 0,
   )
-  if (options.entities) blockVehicleAgainstEntities(vehicle, options.entities, options.ignoreEntityIds)
+  if (options.entities) blockVehicleAgainstEntities(vehicle, options.entities, options.ignoreEntityIds, options.world)
 }
 
 const VEHICLE_WIDTH = 0.98
@@ -320,7 +320,7 @@ export function tickBoat(boat: Boat, world: World, controls: VehicleControls, op
 
   const moveY = boat.velocity.y
   moveVehicleColliding(boat, world, width, height, 0)
-  if (options.entities) blockVehicleAgainstEntities(boat, options.entities, options.ignoreEntityIds)
+  if (options.entities) blockVehicleAgainstEntities(boat, options.entities, options.ignoreEntityIds, world)
   boat.lastYd = moveY
 }
 
@@ -514,6 +514,7 @@ export function blockVehicleAgainstEntities(
   vehicle: Vehicle,
   entities: readonly VehicleEntity[],
   ignoreIds: readonly number[] = [],
+  world?: World,
 ): boolean {
   const width = vehicle.width ?? VEHICLE_WIDTH
   const height = vehicle.height ?? VEHICLE_HEIGHT
@@ -540,15 +541,12 @@ export function blockVehicleAgainstEntities(
     const overlapZ = Math.min(vz1, oz1) - Math.max(vz0, oz0)
     if (overlapX <= MIN_PENETRATION || overlapY <= MIN_PENETRATION || overlapZ <= MIN_PENETRATION) continue
 
-    if (overlapX < overlapZ) {
-      const away = vehicle.position.x < other.position.x ? -1 : 1
-      vehicle.position.x += away * overlapX
-      if (vehicle.velocity.x * away < 0) vehicle.velocity.x = 0
-    } else {
-      const away = vehicle.position.z < other.position.z ? -1 : 1
-      vehicle.position.z += away * overlapZ
-      if (vehicle.velocity.z * away < 0) vehicle.velocity.z = 0
-    }
+    const axis = overlapX < overlapZ ? "x" : "z"
+    const away = vehicle.position[axis] < other.position[axis] ? -1 : 1
+    const displacement = away * (axis === "x" ? overlapX : overlapZ)
+    if (world) moveVehicleAxis(vehicle, world, axis, displacement, width, height)
+    else vehicle.position[axis] += displacement
+    if (vehicle.velocity[axis] * away < 0) vehicle.velocity[axis] = 0
     blocked = true
   }
 
@@ -757,6 +755,8 @@ export function tickMinecart(cart: Minecart, world: World, powered?: boolean): v
       }
     } else {
       cart.onRail = false
+      cart.railKind = undefined
+      cart.railDirection = undefined
     }
   }
 }
