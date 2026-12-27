@@ -15,16 +15,19 @@ To set your expectations, I want to make it fully clear that I have no care in t
 This small bot connects to a local server in offline mode and prints chat. Run it only on a server that allows offline players:
 
 ```ts
-import { OfflineAuth } from "@dripleaf/auth"
 import { createBot } from "dripleaf"
 
-const bot = createBot({ host: "localhost", auth: new OfflineAuth("ExampleBot") })
+const bot = createBot({ host: "localhost", username: "ExampleBot" })
 bot.on("message", ({ text }) => console.log(text))
 bot.on("spawn", () => bot.chat("hello from Dripleaf"))
 await bot.connect()
 ```
 
-`@dripleaf/auth` provides `OfflineAuth`; the `dripleaf` package provides `createBot` and the Bot API. In a workspace checkout, `examples/offline-bot` is a runnable project; run `bun run --cwd examples/offline-bot src/index.ts localhost 25565`. Set `MC_USERNAME` to change its offline name, or `MS=1` to use its Microsoft-auth example.
+In a workspace checkout, `examples/offline-bot` is a runnable project; run `bun run --cwd examples/offline-bot src/index.ts localhost 25565`. Set `MC_USERNAME` to change its offline name, or `MS=1` to use its Microsoft-auth example.
+
+### What an action returning means
+
+When an action sends a packet, a successful return means it passed the bot's local checks and handed the packet to the connection. It does not mean the server accepted the action. Some actions also update local predictions before the server replies. If your bot needs confirmation, subscribe to the relevant server event before sending the action; the chest example below shows how.
 
 ## Recipes
 
@@ -38,7 +41,7 @@ bot.on("message", ({ text }) => {
 })
 ```
 
-`bot.chat()` sends slash-prefixed text as a command. Import `createBot` and `ChestBlock` from `dripleaf`, and your chosen auth provider from `@dripleaf/auth` as shown above.
+`bot.chat()` sends slash-prefixed text as a command.
 
 ### Open a chest and wait for its contents
 

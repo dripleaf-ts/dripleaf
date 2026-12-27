@@ -123,6 +123,8 @@ The `packet` event emits decoded packet _instances_ for known packets (raw info 
 
 ## Properties
 
+Read position, velocity, and ground contact from `bot.player` after spawn. `bot.physics` is the local simulator, not the normal way to read player state.
+
 | Property                                                         | Description                                                                                                                                                                                                                                                                |
 | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `bot.world`                                                      | `World`: chunk map + block/biome/light lookups                                                                                                                                                                                                                             |
