@@ -10,7 +10,7 @@ const stack = (id: number): ItemStack => ({
 
 describe("authoritative inventory updates", () => {
   test("open window content and slot updates synchronize player inventory", () => {
-    const bot = new Bot({ host: "localhost", username: "InventoryBot", physics: "disabled" })
+    const bot = new Bot({ host: "localhost", username: "InventoryBot", physics: false })
     bot.openContainer = { containerId: 5, menuType: 2, title: "Chest" }
     const slots: (ItemStack | null)[] = Array(63).fill(null)
     slots[27] = stack(1)
@@ -30,7 +30,7 @@ describe("authoritative inventory updates", () => {
   })
 
   test("player inventory corrections update the open window", () => {
-    const bot = new Bot({ host: "localhost", username: "InventoryBot", physics: "disabled" })
+    const bot = new Bot({ host: "localhost", username: "InventoryBot", physics: false })
     bot.openContainer = { containerId: 5, menuType: 2, title: "Chest" }
     bot.events.emit("inventory", { windowId: 5, stateId: 1, slots: Array(63).fill(null), carriedItem: null })
     bot.events.emit("playerInventory", { slotId: 0, item: stack(1) })
@@ -49,7 +49,7 @@ describe("authoritative inventory updates", () => {
   })
 
   test("updates for a non-active window do not replace player inventory", () => {
-    const bot = new Bot({ host: "localhost", username: "InventoryBot", physics: "disabled" })
+    const bot = new Bot({ host: "localhost", username: "InventoryBot", physics: false })
     bot.openContainer = { containerId: 5, menuType: 2, title: "Chest" }
     const slots: (ItemStack | null)[] = Array(63).fill(null)
     slots[54] = stack(1)

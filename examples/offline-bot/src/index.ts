@@ -10,7 +10,7 @@ const auth =
     ? new MicrosoftAuth({ cacheFile: `${process.env.HOME}/.cache/dripleaf/microsoft.json` })
     : new OfflineAuth(username)
 
-const bot = createBot({ host, port, auth, physics: "automatic" })
+const bot = createBot({ host, port, auth, physics: true })
 bot.use(chatPlugin({ prefix: "!" }))
 
 bot.on("spawn", (spawn) => {

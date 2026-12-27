@@ -338,6 +338,8 @@ export interface ClientEvents {
 export interface ClientOptions {
   host: string
   port?: number
+  /** Hostname sent in the Minecraft login handshake. Defaults to the host being connected to.
+   * Override for hostname-based proxy routing when the TCP address differs. Does not change the TCP destination. */
   handshakeHost?: string
   username?: string
   auth?: Auth
