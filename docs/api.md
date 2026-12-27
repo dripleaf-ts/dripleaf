@@ -15,9 +15,8 @@ const bot = createBot({
   host: "localhost", // required
   port: 25565, // default 25565
   username: "MyBot", // offline name; ignored when auth is given
-  auth: "MyBot", // string = offline username, or an AuthProvider
   plugins: [], // Plugin<Bot>[] loaded at construction
-  physics: "automatic", // "manual" requires bot.startPhysics(); "disabled" never simulates locally
+  physics: true, // default; false disables local movement simulation
   connectTimeout: 30000, // ms, includes auth; unset = no timeout
   locale: "en_US",
   viewDistance: 8,
@@ -29,6 +28,8 @@ const bot = createBot({
 ```
 
 With Microsoft auth, pass `auth: new MicrosoftAuth({ cacheFile, onDeviceCode })`.
+
+`handshakeHost` is optional. `host` and `port` determine where the TCP connection goes; `handshakeHost` is the server name sent inside Minecraft's handshake. Leave it unset unless a proxy routes by hostname. For example, `{ host: "127.0.0.1", handshakeHost: "play.example.com" }` connects to localhost but asks the proxy for `play.example.com`.
 
 Pass `resourcePackHandler(pack, respond)` to send your own `ResourcePackStatus` replies. Your handler owns the status and timing. Dripleaf never downloads resource packs; without a handler, it automatically reports them as accepted, downloaded, and loaded. The `resourcePack` event fires in either case.
 
@@ -180,7 +181,7 @@ Command suggestion packets remain available through typed packet listeners (`onP
 
 ## Movement and physics
 
-The bot ticks at 20 Hz by default. `physics: "manual"` does not start the loop on spawn, but `bot.startPhysics()` explicitly starts ticks. `physics: "disabled"` never advances local player or vehicle physics, including if `startPhysics()` is called; tick-end packets are still sent while connected as required by the protocol.
+The bot simulates movement at 20 Hz by default. Set `physics: false` to turn off local player and vehicle simulation. The bot still applies server position updates and sends protocol tick-end packets.
 
 - `bot.movement.setControls({ forward: true, sprint: true })` — update any of `forward`, `backward`, `left`, `right`, `jump`, `sprint`, and `sneak` in one player-input packet.
 - `bot.movement.clearControls()` — release all controls.

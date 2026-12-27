@@ -5,7 +5,7 @@ import type { Chunk } from "../packages/bot/src/chunk"
 
 describe("low level bot actions", () => {
   test("explicit block sequence advances the shared allocator", () => {
-    const bot = createBot({ host: "localhost", auth: new OfflineAuth("LowLevel"), physics: "disabled" })
+    const bot = createBot({ host: "localhost", auth: new OfflineAuth("LowLevel"), physics: false })
     const sent: { sequence: number }[] = []
     bot.connection.send = (packet) => sent.push(packet.data as { sequence: number })
     bot.world.chunks.set("0,0", { getBlockState: () => Blocks.byName["stone"]!.min } as unknown as Chunk)
@@ -19,7 +19,7 @@ describe("low level bot actions", () => {
   })
 
   test("raw connection sends packets", () => {
-    const bot = createBot({ host: "localhost", auth: new OfflineAuth("LowLevel"), physics: "disabled" })
+    const bot = createBot({ host: "localhost", auth: new OfflineAuth("LowLevel"), physics: false })
     const sent: { name: string; data: unknown }[] = []
     bot.connection.send = (packet) => sent.push({ name: packet.name, data: packet.data })
 
@@ -28,7 +28,7 @@ describe("low level bot actions", () => {
   })
 
   test("villager open sends an interact packet immediately", () => {
-    const bot = createBot({ host: "localhost", auth: new OfflineAuth("LowLevel"), physics: "disabled" })
+    const bot = createBot({ host: "localhost", auth: new OfflineAuth("LowLevel"), physics: false })
     const sent: { name: string; data: unknown }[] = []
     bot.connection.send = (packet) => sent.push({ name: packet.name, data: packet.data })
     bot.events.emit("spawnEntity", {
@@ -61,7 +61,7 @@ describe("low level bot actions", () => {
   })
 
   test("villagers do not inherit each other's trades when a window id is reused", () => {
-    const bot = createBot({ host: "localhost", physics: "disabled" })
+    const bot = createBot({ host: "localhost", physics: false })
     bot.connection.send = () => {}
     const villagers = [7, 8].map((entityId) => {
       bot.events.emit("spawnEntity", {
@@ -109,20 +109,13 @@ describe("low level bot actions", () => {
     expect(second.tradeMetadata).toBeUndefined()
   })
 
-  test("manual physics does not start ticking automatically", () => {
-    const bot = createBot({ host: "localhost", auth: new OfflineAuth("LowLevel"), physics: "manual" })
-    expect(bot.physicsMode).toBe("manual")
-    expect(bot.startPhysics()).toBeUndefined()
-    bot.stopPhysics()
-  })
-
-  test("physics defaults to automatic", () => {
+  test("physics defaults to on", () => {
     const bot = createBot({ host: "localhost", auth: new OfflineAuth("LowLevel") })
-    expect(bot.physicsMode).toBe("automatic")
+    expect(bot.physicsEnabled).toBe(true)
   })
 
   test("disabled physics starts protocol ticks without advancing local state", async () => {
-    const bot = createBot({ host: "localhost", auth: new OfflineAuth("LowLevel"), physics: "disabled" })
+    const bot = createBot({ host: "localhost", auth: new OfflineAuth("LowLevel"), physics: false })
     bot.spawned = true
     bot.socket = { destroyed: false } as NonNullable<typeof bot.socket>
     bot.world.isLoadedAt = () => true
@@ -153,7 +146,7 @@ describe("low level bot actions", () => {
   })
 
   test("wandering traders expose open with precise interaction options", () => {
-    const bot = createBot({ host: "localhost", auth: new OfflineAuth("LowLevel"), physics: "disabled" })
+    const bot = createBot({ host: "localhost", auth: new OfflineAuth("LowLevel"), physics: false })
     const sent: { name: string; data: unknown }[] = []
     bot.connection.send = (packet) => sent.push({ name: packet.name, data: packet.data })
     bot.events.emit("spawnEntity", {
@@ -178,7 +171,7 @@ describe("low level bot actions", () => {
   })
 
   test("death does not schedule an automatic respawn", () => {
-    const bot = createBot({ host: "localhost", auth: new OfflineAuth("LowLevel"), physics: "disabled" })
+    const bot = createBot({ host: "localhost", auth: new OfflineAuth("LowLevel"), physics: false })
     const sent: string[] = []
     bot.connection.send = (packet) => sent.push(packet.name)
     bot.events.emit("health", { health: 0, food: 0, saturation: 0 })

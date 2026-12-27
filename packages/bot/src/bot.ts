@@ -76,7 +76,8 @@ export interface MapState {
 
 export interface BotOptions extends Omit<ClientOptions, "plugins"> {
   plugins?: readonly Plugin<Bot>[]
-  physics?: "automatic" | "manual" | "disabled"
+  /** Simulate player and vehicle movement locally. Defaults to true. */
+  physics?: boolean
 }
 
 export { Entity, Villager } from "./entity-view"
@@ -190,7 +191,7 @@ export class Bot extends Client {
   walkingSpeed = 0.1
   mountScreenEntityId: number | null = null
   cameraEntityId: number | null = null
-  readonly physicsMode: "automatic" | "manual" | "disabled"
+  readonly physicsEnabled: boolean
   dead = false
 
   private tickTimer?: ReturnType<typeof setInterval>
@@ -213,7 +214,7 @@ export class Bot extends Client {
   private sneaking = false
 
   constructor(options: BotOptions) {
-    const { physics: physicsMode, plugins, ...clientOptions } = options
+    const { physics = true, plugins, ...clientOptions } = options
     super(clientOptions)
     this.inventory = new Inventory(this)
     this.entityStore.interact = (entityId, hand, offset, sneaking) => {
@@ -244,7 +245,7 @@ export class Bot extends Client {
       villager.attachTrading(this.merchantState, (v) => {
         this.pendingVillager = v
       })
-    this.physicsMode = physicsMode ?? "automatic"
+    this.physicsEnabled = physics
     this.bind()
     if (plugins) this.use(plugins)
   }
@@ -324,7 +325,7 @@ export class Bot extends Client {
           gameMode: this.gameMode,
         })
       this.applyDimension(spawn.dimension)
-      if (this.physicsMode !== "manual") this.startPhysics()
+      this.startPhysics()
     })
 
     this.on("respawn", () => {
@@ -760,9 +761,7 @@ export class Bot extends Client {
       this.entityStore.clearEntities()
     })
     this.on("configurationStart", () => this.stopPhysics())
-    this.on("configurationEnd", () => {
-      if (this.physicsMode !== "manual") this.startPhysics()
-    })
+    this.on("configurationEnd", () => this.startPhysics())
   }
 
   private syncWindowSlot(windowId: number, slot: number): void {
@@ -839,7 +838,7 @@ export class Bot extends Client {
   // it locally and report move_vehicle; player walking packets would
   // desync us from the vehicle and snap back on dismount
   private tickVehicle(): boolean {
-    if (this.physicsMode === "disabled" || !this.positionKnown || this.entityId === undefined) return false
+    if (!this.physicsEnabled || !this.positionKnown || this.entityId === undefined) return false
     const vehicleId = this.entityStore.tracking.vehicleOfEntity(this.entityId)
     if (vehicleId === undefined) {
       this.vehicleState = null
@@ -933,7 +932,7 @@ export class Bot extends Client {
     // the server still sees the full descent for fall damage.
     if (
       this.positionKnown &&
-      this.physicsMode !== "disabled" &&
+      this.physicsEnabled &&
       this.world.isLoadedAt(this.physics.position.x, this.physics.position.z)
     ) {
       this.physics.noclip = this.gameMode === "spectator"
