@@ -50,6 +50,7 @@ export class Swarm<B extends SwarmBot = Bot> {
   private nextId = 0
   private stopConnections?: () => void
   private detachManagedBot?: (bot: B) => void
+  private attachManagedBot?: (bot: B) => void
 
   constructor(init: SwarmInit<B>) {
     try {
@@ -85,6 +86,7 @@ export class Swarm<B extends SwarmBot = Bot> {
     this.bots.set(key, bot)
     this.keys.set(bot, key)
     this.bind(bot)
+    this.attachManagedBot?.(bot)
     return bot
   }
 
@@ -140,7 +142,7 @@ export class Swarm<B extends SwarmBot = Bot> {
     return this
   }
 
-  /** Manage the current members. Omit reconnectDelay to attempt each connection only once. */
+  /** Manage current and newly added members. Omit reconnectDelay to attempt each connection only once. */
   manageConnections<T extends B & { connect(signal?: AbortSignal): Promise<unknown> }>(
     this: Swarm<T>,
     { concurrency = 1, joinDelay = 0, reconnectDelay }: SwarmConnectionOptions = {},
@@ -238,6 +240,7 @@ export class Swarm<B extends SwarmBot = Bot> {
       if (controller.signal.aborted) return
       this.stopConnections = undefined
       this.detachManagedBot = undefined
+      this.attachManagedBot = undefined
       controller.abort()
       for (const [bot, attempt] of attempts) cancelAttempt(bot, attempt)
       clearTimeout(timer)
@@ -257,6 +260,13 @@ export class Swarm<B extends SwarmBot = Bot> {
       if (attempt) {
         attempts.delete(bot)
         cancelAttempt(bot, attempt)
+      }
+    }
+    this.attachManagedBot = (bot) => {
+      if (bot.connection?.connected) watch(bot)
+      else {
+        queue.push(bot)
+        pump()
       }
     }
     this.stopConnections = stop

@@ -180,12 +180,30 @@ test("removal cancels pending attempts and forgets queued members even when re-a
     swarm.remove(queued)
     swarm.add(queued)
     swarm.remove(joining)
-    swarm.add(joining)
     await Bun.sleep(5)
     expect(signal?.aborted).toBe(true)
-    expect(queuedJoins).toBe(0)
-    expect(joining.listenerCount("end")).toBe(1)
+    expect(queuedJoins).toBe(1)
+    expect(joining.listenerCount("end")).toBe(0)
   } finally {
+    swarm.dispose()
+  }
+})
+
+test("manages bots added after connection management starts", async () => {
+  let joins = 0
+  const bot = Object.assign(new FakeBot("late"), {
+    connect: async () => {
+      joins++
+    },
+  })
+  const swarm = createSwarm<typeof bot>({ bots: [] })
+  const stop = swarm.manageConnections()
+  try {
+    swarm.add(bot)
+    await Bun.sleep(0)
+    expect(joins).toBe(1)
+  } finally {
+    stop()
     swarm.dispose()
   }
 })
