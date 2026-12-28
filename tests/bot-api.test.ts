@@ -4,6 +4,15 @@ import { ClickMode } from "../packages/bot/src/containers"
 import { Items } from "@dripleaf/protocol"
 
 describe("bot inventory API", () => {
+  test("finds items by name in storage and returns the click slot", () => {
+    const bot = new Bot({ host: "localhost", physics: false })
+    const stack = { id: Items.byName.stone!.id, count: 1, patch: { added: new Map(), removed: new Set<number>() } }
+    bot.inventory.slots[5] = stack
+    expect(bot.inventory.find("stone")).toBeUndefined()
+    bot.inventory.slots[36] = stack
+    expect(bot.inventory.find("minecraft:stone")).toEqual({ slot: 36, stack })
+  })
+
   test("uses typed inventory clicks and rejects compound quick-craft clicks", () => {
     const bot = new Bot({ host: "localhost", username: "InventoryBot", physics: false })
     const sent: { name: string; data: unknown }[] = []

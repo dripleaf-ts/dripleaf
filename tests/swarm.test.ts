@@ -66,6 +66,42 @@ const message = (text: string): ClientEvents["message"] => ({
   kind: "chat",
 })
 
+test("manages joins with a concurrency limit and retries disconnected bots", async () => {
+  const joins: string[] = []
+  const releases: (() => void)[] = []
+  const makeBot = (name: string) =>
+    Object.assign(new FakeBot(name), {
+      connect: (signal?: AbortSignal) =>
+        new Promise<void>((resolve, reject) => {
+          joins.push(name)
+          const abort = () => reject(signal?.reason)
+          signal?.addEventListener("abort", abort, { once: true })
+          releases.push(() => {
+            signal?.removeEventListener("abort", abort)
+            resolve()
+          })
+        }),
+    })
+  const first = makeBot("first")
+  const second = makeBot("second")
+  const swarm = createSwarm({ bots: [first, second] })
+  const stop = swarm.manageConnections({ concurrency: 1, reconnectDelay: 0 })
+  try {
+    expect(joins).toEqual(["first"])
+    releases.shift()!()
+    await Promise.resolve()
+    expect(joins).toEqual(["first", "second"])
+    releases.shift()!()
+    await Promise.resolve()
+    first.emit("end", {})
+    await Bun.sleep(5)
+    expect(joins).toEqual(["first", "second", "first"])
+  } finally {
+    stop()
+    swarm.dispose()
+  }
+})
+
 describe("swarm registration", () => {
   test("options create default Bots, while factories preserve custom bot types", () => {
     const defaultSwarm = createSwarm({ options: { host: "localhost", username: "default-bot" } })

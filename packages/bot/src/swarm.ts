@@ -34,12 +34,20 @@ export type SwarmInit<B extends SwarmBot> =
   | { create: () => B; count?: number }
   | (B extends Bot ? { options: BotOptions | BotOptions[] } : never)
 
+export interface SwarmConnectionOptions {
+  concurrency?: number
+  joinDelay?: number
+  reconnectDelay?: number
+}
+
 export class Swarm<B extends SwarmBot = Bot> {
   private readonly bots = new Map<string, B>()
   private readonly keys = new Map<B, string>()
   private readonly bound = new Map<B, (() => void)[]>()
   private readonly emitter = new Emitter<SwarmEvents<B>>()
   private nextId = 0
+  private stopConnections?: () => void
+  private detachManagedBot?: (bot: B) => void
 
   constructor(init: SwarmInit<B>) {
     try {
@@ -85,6 +93,7 @@ export class Swarm<B extends SwarmBot = Bot> {
     if (!bot) return false
     this.bots.delete(key)
     this.keys.delete(bot)
+    this.detachManagedBot?.(bot)
     this.unbind(bot)
     return true
   }
@@ -129,7 +138,108 @@ export class Swarm<B extends SwarmBot = Bot> {
     return this
   }
 
+  /** Manage the current members. Omit reconnectDelay to attempt each connection only once. */
+  manageConnections<T extends B & { connect(signal?: AbortSignal): Promise<unknown> }>(
+    this: Swarm<T>,
+    { concurrency = 1, joinDelay = 0, reconnectDelay }: SwarmConnectionOptions = {},
+  ): () => void {
+    if (this.stopConnections) throw new Error("swarm connections are already managed")
+    if (!Number.isInteger(concurrency) || concurrency < 1)
+      throw new RangeError("concurrency must be a positive integer")
+    for (const delay of [joinDelay, reconnectDelay]) {
+      if (delay !== undefined && (!Number.isFinite(delay) || delay < 0))
+        throw new RangeError("invalid connection delay")
+    }
+
+    const controller = new AbortController()
+    const queue = [...this.bots.values()]
+    const attempts = new Map<T, AbortController>()
+    const listeners = new Map<T, () => void>()
+    const retries = new Map<T, ReturnType<typeof setTimeout>>()
+    let active = 0
+    let nextJoin = 0
+    let timer: ReturnType<typeof setTimeout> | undefined
+
+    const retry = (bot: T) => {
+      if (reconnectDelay === undefined || controller.signal.aborted || !this.keys.has(bot) || retries.has(bot)) return
+      retries.set(
+        bot,
+        setTimeout(() => {
+          retries.delete(bot)
+          queue.push(bot)
+          pump()
+        }, reconnectDelay),
+      )
+    }
+    const pump = () => {
+      if (controller.signal.aborted || timer !== undefined) return
+      while (active < concurrency && queue.length) {
+        const delay = nextJoin - performance.now()
+        if (delay > 0) {
+          timer = setTimeout(() => {
+            timer = undefined
+            pump()
+          }, Math.ceil(delay))
+          return
+        }
+        const bot = queue.shift()!
+        if (!this.keys.has(bot)) continue
+        nextJoin = performance.now() + joinDelay
+        active++
+        const attempt = new AbortController()
+        attempts.set(bot, attempt)
+        void (async () => {
+          try {
+            await bot.connect(attempt.signal)
+            if (attempt.signal.aborted || !this.keys.has(bot)) return
+            const onEnd = () => {
+              bot.off("end", onEnd)
+              listeners.delete(bot)
+              retry(bot)
+            }
+            bot.on("end", onEnd)
+            listeners.set(bot, onEnd)
+          } catch (error) {
+            if (!attempt.signal.aborted && this.keys.has(bot)) {
+              this.emitter.emit("error", { bot, event: error instanceof Error ? error : new Error(String(error)) })
+              retry(bot)
+            }
+          } finally {
+            attempts.delete(bot)
+            active--
+            pump()
+          }
+        })()
+      }
+    }
+    const stop = () => {
+      if (controller.signal.aborted) return
+      this.stopConnections = undefined
+      this.detachManagedBot = undefined
+      controller.abort()
+      for (const attempt of attempts.values()) attempt.abort()
+      clearTimeout(timer)
+      for (const timeout of retries.values()) clearTimeout(timeout)
+      for (const [bot, listener] of listeners) bot.off("end", listener)
+      retries.clear()
+      listeners.clear()
+      queue.length = 0
+    }
+    this.detachManagedBot = (bot) => {
+      attempts.get(bot)?.abort()
+      const listener = listeners.get(bot)
+      if (listener) bot.off("end", listener)
+      listeners.delete(bot)
+      clearTimeout(retries.get(bot))
+      retries.delete(bot)
+    }
+    this.stopConnections = stop
+    pump()
+    return stop
+  }
+
   dispose(): void {
+    this.stopConnections?.()
     try {
       for (const bot of [...this.bots.values()]) {
         try {

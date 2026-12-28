@@ -186,6 +186,7 @@ export class BlockEntity {
 
 export class World {
   readonly chunks = new Map<string, Chunk>()
+  private readonly chunkWaiters = new Map<string, Set<(chunk?: Chunk) => void>>()
 
   readonly blockEntities = new Map<string, Map<string, BlockEntity>>()
 
@@ -214,6 +215,7 @@ export class World {
   clear(): void {
     this.chunks.clear()
     this.blockEntities.clear()
+    for (const waiters of this.chunkWaiters.values()) for (const finish of waiters) finish()
   }
 
   loadChunk(packet: ChunkData): Chunk {
@@ -235,6 +237,7 @@ export class World {
       entities.set(`${entity.x},${entity.y},${entity.z}`, blockEntity)
     }
     this.blockEntities.set(key, entities)
+    for (const finish of this.chunkWaiters.get(key) ?? []) finish(chunk)
     return chunk
   }
 
@@ -250,6 +253,72 @@ export class World {
 
   isLoadedAt(x: number, z: number): boolean {
     return (this.chunks.get(`${x >> 4},${z >> 4}`)?.sections.length ?? 0) > 0
+  }
+
+  waitForChunk(
+    position: Pick<Vec3, "x" | "z">,
+    { timeout = 30_000, signal }: { timeout?: number; signal?: AbortSignal } = {},
+  ): Promise<Chunk> {
+    if (signal?.aborted) return Promise.reject(signal.reason)
+    const loaded = this.getChunk(position.x, position.z)
+    if (loaded?.sections.length) return Promise.resolve(loaded)
+    const key = `${position.x >> 4},${position.z >> 4}`
+    return new Promise((resolve, reject) => {
+      const waiters = this.chunkWaiters.get(key) ?? new Set<(chunk?: Chunk) => void>()
+      const cleanup = () => {
+        clearTimeout(timer)
+        signal?.removeEventListener("abort", abort)
+        waiters.delete(finish)
+        if (!waiters.size) this.chunkWaiters.delete(key)
+      }
+      const finish = (chunk?: Chunk) => {
+        cleanup()
+        if (chunk) resolve(chunk)
+        else reject(new Error("world cleared while waiting for chunk"))
+      }
+      const abort = () => {
+        cleanup()
+        reject(signal?.reason)
+      }
+      const timer = setTimeout(() => {
+        cleanup()
+        reject(new Error(`timed out waiting for chunk ${key}`))
+      }, timeout)
+      waiters.add(finish)
+      this.chunkWaiters.set(key, waiters)
+      signal?.addEventListener("abort", abort, { once: true })
+    })
+  }
+
+  findBlock(name: string, { center, radius = 16 }: { center: Vec3; radius?: number }): Block | undefined {
+    const range = Blocks.byName[name]
+    if (!range) return undefined
+    if (!Number.isFinite(radius) || radius < 0) throw new RangeError("radius must be finite and non-negative")
+    let nearest: Block | undefined
+    let best = radius ** 2
+    for (const chunk of this.chunks.values()) {
+      const baseX = chunk.x * 16
+      const baseZ = chunk.z * 16
+      for (let x = Math.max(baseX, Math.ceil(center.x - radius)); x <= Math.min(baseX + 15, center.x + radius); x++) {
+        for (let z = Math.max(baseZ, Math.ceil(center.z - radius)); z <= Math.min(baseZ + 15, center.z + radius); z++) {
+          const horizontal = (x - center.x) ** 2 + (z - center.z) ** 2
+          if (horizontal > best) continue
+          for (
+            let y = Math.max(chunk.minY, Math.ceil(center.y - radius));
+            y <= Math.min(chunk.minY + chunk.height - 1, center.y + radius);
+            y++
+          ) {
+            const distance = horizontal + (y - center.y) ** 2
+            if (distance > best || (nearest && distance === best)) continue
+            const id = chunk.getBlockState(x & 15, y, z & 15)
+            if (id < range.min || id > range.max) continue
+            nearest = this.blockAt(x, y, z)
+            best = distance
+          }
+        }
+      }
+    }
+    return nearest
   }
 
   blockAt(
