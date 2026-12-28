@@ -12,20 +12,18 @@ To set your expectations, I want to make it fully clear that I have no care in t
 
 ## Quick start
 
-In a checkout, install the workspace dependencies from the repository root with `bun install`. Dripleaf is the `dripleaf` package; the lower-level packages under `packages/` have their own `@dripleaf/*` import names (for example, `@dripleaf/client` for the protocol client). These are separate workspace packages, and some depend on other workspace packages. Outside this checkout, `bun add dripleaf` or `bun add @dripleaf/client` requires the requested package and its dependencies to be published to your configured registry. Use the workspace setup if they aren't available there.
+Start a local Minecraft 26.3 server in offline mode. Then, from the repository root, run these commands with Bun 1.4.5 or newer:
 
-This small bot connects to a local server in offline mode and prints chat. Run it only on a server that allows offline players:
-
-```ts
-import { createBot } from "dripleaf"
-
-const bot = createBot({ host: "localhost", username: "ExampleBot" })
-bot.on("message", ({ text }) => console.log(text))
-bot.on("spawn", () => bot.chat("hello from Dripleaf"))
-await bot.connect()
+```sh
+bun install
+bun run --cwd examples/offline-bot src/index.ts localhost 25565
 ```
 
-In a workspace checkout, `examples/offline-bot` is a runnable project; run `bun run --cwd examples/offline-bot src/index.ts localhost 25565`. Set `MC_USERNAME` to change its offline name, or `MS=1` to use its Microsoft-auth example.
+The example joins as `DripleafBot`, prints chat and health, and says hello on spawn. Set `MC_USERNAME` to change its offline name. Offline auth requires a server that allows offline players.
+
+To try Microsoft device-code auth instead, set `MS=1` before running the same command. Follow the device-code instructions printed by the auth flow and complete sign-in with an account that can join the server. The example caches refresh tokens at `~/.cache/dripleaf/microsoft.json`; treat that file as a credential and do not share it. `MC_USERNAME` only controls the offline account name and has no effect with Microsoft auth.
+
+The example imports `dripleaf`, whose workspace package depends on other `@dripleaf/*` workspace packages. In this checkout, `bun install` links all of them. `bun add dripleaf` (or `bun add @dripleaf/client`) in another project works only if that package and its dependencies are available from your configured registry; the repository's workspace setup is not itself a published install. The snippets below show API usage, but assume they are placed in a project that can resolve `dripleaf`.
 
 ### What an action returning means
 
