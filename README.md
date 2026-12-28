@@ -50,7 +50,9 @@ Use a known position in a loaded chunk. `blockAt()` returns `undefined` when tha
 ```ts
 import { ChestBlock } from "dripleaf"
 
-const chest = bot.world.blockAt(12, 64, 8)
+const center = { x: 12, y: 64, z: 8 }
+await bot.world.waitForChunk(center, { timeout: 5_000 })
+const chest = bot.world.findBlock("chest", { center, radius: 4 })
 if (!(chest instanceof ChestBlock)) throw new Error("chest is not known at this position")
 
 const opened = bot.waitFor("openScreen", { timeout: 5_000 })
@@ -67,5 +69,40 @@ console.log("active window:", bot.window?.containerId)
 ```
 
 `ChestBlock.open()` sends an interaction; it does not guarantee the server opens the chest. The inventory event is the authoritative contents update; do not treat locally predicted state or the immediate return from an action as server confirmation. On servers with permissions, use a permitted account; offline auth may require the server's `online-mode=false` configuration. The block must also be in reach and the server must allow the interaction.
+
+### Equip a tool in the main hand
+
+With no container open, find the tool by name and swap it into the selected hotbar slot:
+
+```ts
+import { ClickMode } from "dripleaf"
+
+const pickaxe = bot.inventory.find("iron_pickaxe")
+if (!pickaxe || bot.window) throw new Error("pickaxe missing or a window is open")
+const selected = bot.inventory.selectedSlot
+if (pickaxe.stack !== bot.inventory.hotbar[selected]) {
+  bot.inventory.click(pickaxe.slot, ClickMode.NumberKey, { key: selected })
+}
+```
+
+The click can change the local inventory prediction immediately. If you need proof the server accepted the swap, verify it separately.
+
+### Join and reconnect bots gradually
+
+```ts
+import { createSwarm } from "dripleaf"
+
+const swarm = createSwarm({
+  options: [
+    { host: "localhost", username: "Builder" },
+    { host: "localhost", username: "Helper" },
+  ],
+})
+swarm.on("error", ({ bot, event }) => console.error(bot.username, event.message))
+swarm.manageConnections({ concurrency: 1, joinDelay: 500, reconnectDelay: 5_000 })
+// When finished: swarm.dispose()
+```
+
+Connection management covers members present when it starts. Omit `reconnectDelay` to join once. The returned stop function cancels queued joins, pending attempts, and retries without disconnecting already connected bots; `swarm.dispose()` also disconnects the bots.
 
 See [docs/api.md](docs/api.md) for the typed API reference and [docs/plugins.md](docs/plugins.md) for plugins.

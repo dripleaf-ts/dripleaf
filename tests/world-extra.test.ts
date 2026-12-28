@@ -47,6 +47,26 @@ function oneSectionBiomes(biomeContainer: (writer: Writer) => void): Uint8Array 
 }
 
 describe("chunk biomes", () => {
+  test("waits for a loaded chunk and finds the nearest matching block", async () => {
+    const world = new World(0, 16)
+    const center = { x: 0, y: 4, z: 0 }
+    const waiting = world.waitForChunk(center)
+    expect(world.findBlock("chest", { center })).toBeUndefined()
+    const chunk = world.loadChunk(chunkData(oneSectionBiomes((writer) => writeBiomeContainer(writer, [0], [], 0))))
+    expect(await waiting).toBe(chunk)
+    world.setBlockState(4, 4, 0, Blocks.byName.chest!.min)
+    world.setBlockState(2, 4, 0, Blocks.byName.chest!.min)
+    expect(world.findBlock("minecraft:chest", { center })).toMatchObject({ x: 2, y: 4, z: 0 })
+    expect(world.findBlock("chest", { center, radius: 1 })).toBeUndefined()
+    const controller = new AbortController()
+    const cancelled = world.waitForChunk({ x: 100, z: 100 }, { signal: controller.signal })
+    controller.abort(new Error("cancelled"))
+    await expect(cancelled).rejects.toThrow("cancelled")
+    const cleared = world.waitForChunk({ x: 100, z: 100 })
+    world.clear()
+    await expect(cleared).rejects.toThrow("world cleared")
+  })
+
   test("reads a 4x4x4 paletted biome container", () => {
     const data = oneSectionBiomes((writer) => {
       const values = new Array<number>(64).fill(0)

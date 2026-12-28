@@ -115,6 +115,16 @@ export class Inventory {
 
   constructor(private readonly bot: Bot) {}
 
+  find(name: string): { slot: number; stack: ItemStack } | undefined {
+    const item = Items.byName[name]
+    if (!item) return undefined
+    for (let slot = 9; slot <= 44; slot++) {
+      const stack = this.slots[slot]
+      if (stack?.id === item.id) return { slot, stack }
+    }
+    return undefined
+  }
+
   get held(): { item: NonNullable<(typeof Items.byId)[number]>; stack: ItemStack } | undefined {
     const stack = this.bot.heldItem
     const item = stack && Items.byId[stack.id]
