@@ -248,11 +248,11 @@ export class World {
   }
 
   getChunk(x: number, z: number): Chunk | undefined {
-    return this.chunks.get(`${x >> 4},${z >> 4}`)
+    return this.chunks.get(`${Math.floor(x / 16)},${Math.floor(z / 16)}`)
   }
 
   isLoadedAt(x: number, z: number): boolean {
-    return (this.chunks.get(`${x >> 4},${z >> 4}`)?.sections.length ?? 0) > 0
+    return this.getChunk(x, z)?.sections.some(Boolean) ?? false
   }
 
   waitForChunk(
@@ -370,13 +370,14 @@ export class World {
     | AnvilBlock
     | BeaconBlock
     | undefined {
-    const x = typeof a === "number" ? a : a.x
-    const blockY = typeof a === "number" ? y! : a.y
-    const blockZ = typeof a === "number" ? z! : a.z
+    const x = Math.floor(typeof a === "number" ? a : a.x)
+    const blockY = Math.floor(typeof a === "number" ? y! : a.y)
+    const blockZ = Math.floor(typeof a === "number" ? z! : a.z)
+    if (!Number.isFinite(x) || !Number.isFinite(blockY) || !Number.isFinite(blockZ)) return undefined
     if (blockY < this.minY || blockY >= this.minY + this.height) {
       return new Block(x, blockY, blockZ, Blocks.byName["air"]!.min, "air", false, this.connection)
     }
-    const chunk = this.chunks.get(`${x >> 4},${blockZ >> 4}`)
+    const chunk = this.getChunk(x, blockZ)
     if (!chunk) return undefined
     const stateId = chunk.getBlockState(x & 15, blockY, blockZ & 15)
     const range = Blocks.byStateId[stateId]
@@ -414,8 +415,8 @@ export class World {
   }
 
   getBiome(x: number, y: number, z: number): number | null {
-    if (y < this.minY || y >= this.minY + this.height) return null
-    return this.chunks.get(`${x >> 4},${z >> 4}`)?.getBiome(x & 15, y, z & 15) ?? null
+    if (!Number.isFinite(y) || y < this.minY || y >= this.minY + this.height) return null
+    return this.getChunk(x, z)?.getBiome(Math.floor(x) & 15, Math.floor(y), Math.floor(z) & 15) ?? null
   }
 
   applyLightUpdate(packet: UpdateLight): void {
@@ -425,15 +426,13 @@ export class World {
   }
 
   getSkyLight(x: number, y: number, z: number): number | null {
-    if (y < this.minY || y >= this.minY + this.height) return null
-    const chunk = this.chunks.get(`${x >> 4},${z >> 4}`)
-    return chunk ? chunk.getSkyLight(x & 15, y, z & 15) : null
+    if (!Number.isFinite(y) || y < this.minY || y >= this.minY + this.height) return null
+    return this.getChunk(x, z)?.getSkyLight(Math.floor(x) & 15, Math.floor(y), Math.floor(z) & 15) ?? null
   }
 
   getBlockLight(x: number, y: number, z: number): number | null {
-    if (y < this.minY || y >= this.minY + this.height) return null
-    const chunk = this.chunks.get(`${x >> 4},${z >> 4}`)
-    return chunk ? chunk.getBlockLight(x & 15, y, z & 15) : null
+    if (!Number.isFinite(y) || y < this.minY || y >= this.minY + this.height) return null
+    return this.getChunk(x, z)?.getBlockLight(Math.floor(x) & 15, Math.floor(y), Math.floor(z) & 15) ?? null
   }
 
   getLightLevel(x: number, y: number, z: number): number | null {
