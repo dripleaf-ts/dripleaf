@@ -102,6 +102,94 @@ test("manages joins with a concurrency limit and retries disconnected bots", asy
   }
 })
 
+test("watches already connected members and retries an end before connect resumes", async () => {
+  const connection = { connected: true }
+  let joins = 0
+  const bot = Object.assign(new FakeBot("online"), {
+    connection,
+    connect: () => {
+      if (++joins === 1) bot.emit("end", {})
+      return Promise.resolve()
+    },
+  })
+  const swarm = createSwarm({ bots: [bot] })
+  const stop = swarm.manageConnections({ reconnectDelay: 0 })
+  try {
+    expect(joins).toBe(0)
+    connection.connected = false
+    bot.emit("end", {})
+    await Bun.sleep(20)
+    expect(joins).toBe(2)
+  } finally {
+    stop()
+    swarm.dispose()
+  }
+})
+
+test("stopping from spawn preserves the joined bot and cancels queued joins", async () => {
+  let joinedSignal: AbortSignal | undefined
+  let queuedJoins = 0
+  const queued = Object.assign(new FakeBot("queued"), {
+    connect: async () => {
+      queuedJoins++
+    },
+  })
+  const bot = Object.assign(new FakeBot("joining"), {
+    spawned: false,
+    connection: { connected: false },
+    connect: async (signal?: AbortSignal) => {
+      joinedSignal = signal
+      await Promise.resolve()
+      bot.spawned = true
+      bot.connection.connected = true
+      bot.emit("spawn", {})
+    },
+  })
+  const swarm = createSwarm({ bots: [bot, queued] })
+  const stop = swarm.manageConnections()
+  swarm.on("spawn", stop)
+  try {
+    await Bun.sleep(0)
+    expect(joinedSignal?.aborted).toBe(false)
+    expect(queuedJoins).toBe(0)
+    expect(bot.listenerCount("end")).toBe(1)
+  } finally {
+    swarm.dispose()
+  }
+})
+
+test("removal cancels pending attempts and forgets queued members even when re-added", async () => {
+  let signal: AbortSignal | undefined
+  const joining = Object.assign(new FakeBot("joining"), {
+    connect: (attempt?: AbortSignal) => {
+      signal = attempt
+      return new Promise<void>((_, reject) => {
+        attempt?.addEventListener("abort", () => reject(attempt.reason), { once: true })
+      })
+    },
+  })
+  let queuedJoins = 0
+  const queued = Object.assign(new FakeBot("queued"), {
+    connect: async () => {
+      queuedJoins++
+    },
+  })
+  const swarm = createSwarm({ bots: [joining, queued] })
+  swarm.manageConnections({ reconnectDelay: 0 })
+  try {
+    swarm.remove(queued)
+    swarm.add(queued)
+    swarm.remove(joining)
+    swarm.add(joining)
+    await Bun.sleep(5)
+    expect(signal?.aborted).toBe(true)
+    expect(queuedJoins).toBe(0)
+    expect(joining.listenerCount("end")).toBe(1)
+  } finally {
+    swarm.dispose()
+  }
+})
+
 describe("swarm registration", () => {
   test("options create default Bots, while factories preserve custom bot types", () => {
     const defaultSwarm = createSwarm({ options: { host: "localhost", username: "default-bot" } })

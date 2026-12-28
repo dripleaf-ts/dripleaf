@@ -1,5 +1,7 @@
 # Dripleaf Bot API
 
+To verify release packaging without publishing, run `bash scripts/package-smoke.sh` with Bun and npm installed. It packs the workspace packages and installs them into a temporary consumer.
+
 Complete reference for the `dripleaf` package (Bot + Client). For setup, see the [README](../README.md). For plugin mechanics, see [plugins.md](plugins.md).
 
 Everything here is synchronous and low-level: actions send protocol intent and return immediately. They never wait for the server to confirm. Observe events and world state to decide what happened.
@@ -126,6 +128,13 @@ The `packet` event emits decoded packet _instances_ for known packets (raw info 
 
 Read position, velocity, and ground contact from `bot.player` after spawn. `bot.physics` is the local simulator, not the normal way to read player state.
 
+```ts
+const player = bot.player
+if (player) {
+  console.log(player.position, player.velocity, player.onGround)
+}
+```
+
 | Property                                                         | Description                                                                                                                                                                                                                                                                |
 | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `bot.world`                                                      | `World`: chunk map + block/biome/light lookups                                                                                                                                                                                                                             |
@@ -164,8 +173,6 @@ Read position, velocity, and ground contact from `bot.player` after spawn. `bot.
 | `bot.flyingSpeed` / `bot.walkingSpeed`                           | Last server-sent ability speeds                                                                                                                                                                                                                                            |
 
 ## Chat and commands
-
-Inventory and other actions are optimistic: they update local state and send intent immediately, but are not server-confirmed. Wait for a relevant sync event when confirmation matters, for example `await bot.waitFor("slot", { predicate: ({ windowId, slot }) => windowId === bot.window?.containerId && slot === 0 })`.
 
 - `bot.chat(message)` — sends chat, or a command when it starts with `/`. Signed automatically when a chat session is ready (unsigned before that, without consuming the chain).
 - `client.waitFor(event, { predicate, timeout, signal })` — waits for a matching event (30-second default); rejects on timeout, abort, predicate error, or disconnect.
@@ -228,6 +235,8 @@ Server-supplied registries live on `bot.registryData`. For example, `bot.registr
 ## Inventory and containers
 
 Player inventory slots are **menu-indexed** (hotbar = 36–44, main = 9–35, armor = 5–8, offhand = 45), matching click packets.
+
+Inventory actions can predict local changes immediately. For server confirmation, register a wait before sending the action, and match the expected window and update (for example, the slot and its new stack). The [chest recipe](../README.md#open-a-chest-and-wait-for-its-contents) shows how to correlate a screen with its full `inventory` update.
 
 - `bot.inventory.click(slot, mode, options?)` — typed `ClickMode` only (`Left`, `Right`, `Shift`, `NumberKey`, `Drop`, `DoubleClick`, `Clone`); NumberKey accepts `key: 40` to swap with offhand. Drag is compound; use `bot.inventory.drag(slots, kind)`.
 - `bot.window?.click(slot, mode)` / `bot.window?.close()` — act on the currently open window without passing its container ID. A stale window handle cannot click a replacement window.
