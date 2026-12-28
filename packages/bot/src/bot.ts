@@ -769,6 +769,7 @@ export class Bot extends Client {
     this.on("end", () => {
       this.stopPhysics()
       this.entityStore.clearEntities()
+      this.world.clear(new Error("bot disconnected while waiting for chunk"))
     })
     this.on("configurationStart", () => this.stopPhysics())
     this.on("configurationEnd", () => this.startPhysics())

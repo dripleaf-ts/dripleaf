@@ -8,6 +8,8 @@ export interface SwarmBot {
   readonly profile?: { username: string }
   readonly options?: { username?: string }
   readonly id?: string | number
+  readonly connection?: { readonly connected: boolean }
+  readonly spawned?: boolean
   chat(message: string): void
   movement: { setControls(controls: Partial<Record<ControlName, boolean>>): void }
   look(yaw: number, pitch: number): void
@@ -152,7 +154,7 @@ export class Swarm<B extends SwarmBot = Bot> {
     }
 
     const controller = new AbortController()
-    const queue = [...this.bots.values()]
+    const queue: T[] = []
     const attempts = new Map<T, AbortController>()
     const listeners = new Map<T, () => void>()
     const retries = new Map<T, ReturnType<typeof setTimeout>>()
@@ -171,9 +173,34 @@ export class Swarm<B extends SwarmBot = Bot> {
         }, reconnectDelay),
       )
     }
+    const unwatch = (bot: T) => {
+      const listener = listeners.get(bot)
+      if (!listener) return
+      listeners.delete(bot)
+      bot.off("end", listener)
+    }
+    const watch = (bot: T) => {
+      const onEnd = () => {
+        if (listeners.get(bot) !== onEnd) return
+        unwatch(bot)
+        if (!attempts.has(bot)) retry(bot)
+      }
+      listeners.set(bot, onEnd)
+      bot.on("end", onEnd)
+    }
+    const cancelAttempt = (bot: T, attempt: AbortController) => {
+      // Bot.connect resolves before emitting spawn, before its abort handler is removed.
+      if (!(bot.spawned && bot.connection?.connected)) attempt.abort()
+    }
     const pump = () => {
       if (controller.signal.aborted || timer !== undefined) return
       while (active < concurrency && queue.length) {
+        const bot = queue[0]!
+        if (bot.connection?.connected) {
+          queue.shift()
+          watch(bot)
+          continue
+        }
         const delay = nextJoin - performance.now()
         if (delay > 0) {
           timer = setTimeout(() => {
@@ -182,30 +209,25 @@ export class Swarm<B extends SwarmBot = Bot> {
           }, Math.ceil(delay))
           return
         }
-        const bot = queue.shift()!
-        if (!this.keys.has(bot)) continue
+        queue.shift()
         nextJoin = performance.now() + joinDelay
         active++
         const attempt = new AbortController()
         attempts.set(bot, attempt)
+        watch(bot)
         void (async () => {
           try {
             await bot.connect(attempt.signal)
-            if (attempt.signal.aborted || !this.keys.has(bot)) return
-            const onEnd = () => {
-              bot.off("end", onEnd)
-              listeners.delete(bot)
-              retry(bot)
-            }
-            bot.on("end", onEnd)
-            listeners.set(bot, onEnd)
           } catch (error) {
-            if (!attempt.signal.aborted && this.keys.has(bot)) {
+            if (!controller.signal.aborted && attempts.get(bot) === attempt) {
+              unwatch(bot)
               this.emitter.emit("error", { bot, event: error instanceof Error ? error : new Error(String(error)) })
-              retry(bot)
             }
           } finally {
-            attempts.delete(bot)
+            if (attempts.get(bot) === attempt) {
+              attempts.delete(bot)
+              if (!listeners.has(bot)) retry(bot)
+            }
             active--
             pump()
           }
@@ -217,7 +239,7 @@ export class Swarm<B extends SwarmBot = Bot> {
       this.stopConnections = undefined
       this.detachManagedBot = undefined
       controller.abort()
-      for (const attempt of attempts.values()) attempt.abort()
+      for (const [bot, attempt] of attempts) cancelAttempt(bot, attempt)
       clearTimeout(timer)
       for (const timeout of retries.values()) clearTimeout(timeout)
       for (const [bot, listener] of listeners) bot.off("end", listener)
@@ -226,14 +248,22 @@ export class Swarm<B extends SwarmBot = Bot> {
       queue.length = 0
     }
     this.detachManagedBot = (bot) => {
-      attempts.get(bot)?.abort()
-      const listener = listeners.get(bot)
-      if (listener) bot.off("end", listener)
-      listeners.delete(bot)
+      const queued = queue.indexOf(bot)
+      if (queued !== -1) queue.splice(queued, 1)
+      unwatch(bot)
       clearTimeout(retries.get(bot))
       retries.delete(bot)
+      const attempt = attempts.get(bot)
+      if (attempt) {
+        attempts.delete(bot)
+        cancelAttempt(bot, attempt)
+      }
     }
     this.stopConnections = stop
+    for (const bot of this.bots.values()) {
+      if (bot.connection?.connected) watch(bot)
+      else queue.push(bot)
+    }
     pump()
     return stop
   }

@@ -12,6 +12,8 @@ To set your expectations, I want to make it fully clear that I have no care in t
 
 ## Quick start
 
+In a checkout, install the workspace dependencies from the repository root with `bun install`. Dripleaf is the `dripleaf` package; the lower-level packages under `packages/` have their own `@dripleaf/*` import names (for example, `@dripleaf/client` for the protocol client). These are separate workspace packages, and some depend on other workspace packages. Outside this checkout, `bun add dripleaf` or `bun add @dripleaf/client` requires the requested package and its dependencies to be published to your configured registry. Use the workspace setup if they aren't available there.
+
 This small bot connects to a local server in offline mode and prints chat. Run it only on a server that allows offline players:
 
 ```ts
@@ -45,30 +47,45 @@ bot.on("message", ({ text }) => {
 
 ### Open a chest and wait for its contents
 
-Use a known position in a loaded chunk. `blockAt()` returns `undefined` when that chunk is not loaded or the position has no known block; it does not load chunks. Attach the event wait before sending the interaction, since the server can reply quickly.
+Run this after spawn with no other container open or interaction in flight. Replace the coordinates with those of a chest within reach. `waitForChunk()` waits for a chunk to arrive; it doesn't request one. Register both event waits before sending the interaction, since the server can reply quickly.
 
 ```ts
-import { ChestBlock } from "dripleaf"
+import { ChestBlock, Menus } from "dripleaf"
 
-const center = { x: 12, y: 64, z: 8 }
-await bot.world.waitForChunk(center, { timeout: 5_000 })
-const chest = bot.world.findBlock("chest", { center, radius: 4 })
+const position = { x: 12, y: 64, z: 8 }
+await bot.world.waitForChunk(position, { timeout: 5_000 })
+const chest = bot.world.blockAt(position)
 if (!(chest instanceof ChestBlock)) throw new Error("chest is not known at this position")
+if (bot.window) throw new Error("close the current window first")
 
-const opened = bot.waitFor("openScreen", { timeout: 5_000 })
-const contents = bot.waitFor("inventory", {
-  predicate: ({ windowId }) => windowId !== 0,
-  timeout: 5_000,
-})
-chest.open()
-await opened
+const controller = new AbortController()
+const options = { timeout: 5_000, signal: controller.signal }
+const singleChest = Menus.byName.generic_9x3?.id
+const doubleChest = Menus.byName.generic_9x6?.id
+let screen: typeof bot.openContainer
 
-const chestContents = await contents
-console.log(`received ${chestContents.slots.length} slots`)
-console.log("active window:", bot.window?.containerId)
+try {
+  const opened = bot.waitFor("openScreen", {
+    ...options,
+    predicate: (event) => {
+      if (event.menuType !== singleChest && event.menuType !== doubleChest) return false
+      screen = event
+      return true
+    },
+  })
+  const contents = bot.waitFor("inventory", {
+    ...options,
+    predicate: ({ windowId }) => screen?.containerId === windowId && bot.openContainer === screen,
+  })
+  const [openedScreen, inventory] = await Promise.all([opened, contents, Promise.resolve().then(() => chest.open())])
+  const chestSlots = inventory.slots.slice(0, openedScreen.menuType === singleChest ? 27 : 54)
+  console.log(`received ${chestSlots.length} chest slots`)
+} finally {
+  controller.abort()
+}
 ```
 
-`ChestBlock.open()` sends an interaction; it does not guarantee the server opens the chest. The inventory event is the authoritative contents update; do not treat locally predicted state or the immediate return from an action as server confirmation. On servers with permissions, use a permitted account; offline auth may require the server's `online-mode=false` configuration. The block must also be in reach and the server must allow the interaction.
+`ChestBlock.open()` sends an interaction. The matching inventory event confirms the contents of the active window, but the screen packet doesn't identify the block that caused it. Keep container interactions serialized and account for unsolicited screens on your server. The inventory packet also includes player inventory slots, which the recipe leaves out.
 
 ### Equip a tool in the main hand
 

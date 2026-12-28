@@ -67,6 +67,42 @@ describe("chunk biomes", () => {
     await expect(cleared).rejects.toThrow("world cleared")
   })
 
+  test("rejects invalid waits and floors negative fractional positions", async () => {
+    const world = new World(0, 16)
+    const packet = chunkData(oneSectionBiomes((writer) => writeBiomeContainer(writer, [0], [], 0)))
+    world.loadChunk(packet)
+    for (const timeout of [-1, NaN, Infinity, 2 ** 31]) {
+      await expect(world.waitForChunk({ x: 0, z: 0 }, { timeout })).rejects.toThrow(RangeError)
+    }
+    for (const x of [NaN, Infinity, 2 ** 32]) {
+      await expect(world.waitForChunk({ x, z: 0 })).rejects.toThrow(RangeError)
+    }
+    const waiting = world.waitForChunk({ x: -0.5, z: 0 })
+    const chunk = world.loadChunk({ ...packet, x: -1 })
+    expect(await waiting).toBe(chunk)
+  })
+
+  test("rejects pending chunk waits on bot disconnect", async () => {
+    const bot = createBot({ host: "localhost", physics: false })
+    const pending = bot.world.waitForChunk({ x: 0, z: 0 })
+    const alsoPending = bot.world.waitForChunk({ x: 0, z: 0 })
+    bot.events.emit("end", {})
+    await expect(pending).rejects.toThrow("bot disconnected")
+    await expect(alsoPending).rejects.toThrow("bot disconnected")
+  })
+
+  test("only finds air within loaded sections even with a very large radius", () => {
+    const world = new World(0, 48)
+    const data = oneSectionBiomes((writer) => writeBiomeContainer(writer, [0], [], 0))
+    const section = new World(0, 16).loadChunk(chunkData(data)).sections[0]!
+    world.chunks.set("0,0", new Chunk(0, 0, [null, section], 0, 48))
+    const center = { x: 0, y: 1, z: 0 }
+    expect(world.findBlock("air", { center, radius: 14 })).toBeUndefined()
+    expect(world.findBlock("air", { center, radius: 1e9 })).toMatchObject({ x: 0, y: 16, z: 0 })
+    expect(world.findBlock("air", { center: { ...center, y: 32 }, radius: 0 })).toBeUndefined()
+    expect(() => world.findBlock("air", { center: { ...center, y: Infinity } })).toThrow(RangeError)
+  })
+
   test("reads a 4x4x4 paletted biome container", () => {
     const data = oneSectionBiomes((writer) => {
       const values = new Array<number>(64).fill(0)
