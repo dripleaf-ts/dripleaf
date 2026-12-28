@@ -91,6 +91,20 @@ describe("chunk biomes", () => {
     await expect(alsoPending).rejects.toThrow("bot disconnected")
   })
 
+  test("world reads floor fractional coordinates across negative chunk boundaries", () => {
+    const world = new World(-16, 16)
+    const packet = chunkData(oneSectionBiomes((writer) => writeBiomeContainer(writer, [3], [], 0)))
+    const chunk = world.loadChunk({ ...packet, x: -1, z: -2 })
+    const position = { x: -0.5, y: -0.5, z: -16.5 }
+    world.setBlockState(-1, -1, -17, Blocks.byName.chest!.min)
+
+    expect(world.getChunk(position.x, position.z)).toBe(chunk)
+    expect(world.isLoadedAt(position.x, position.z)).toBe(true)
+    expect(world.blockAt(position)).toMatchObject({ x: -1, y: -1, z: -17, name: "chest" })
+    expect(world.getBiome(position.x, position.y, position.z)).toBe(3)
+    expect(world.blockAt({ ...position, y: NaN })).toBeUndefined()
+  })
+
   test("only finds air within loaded sections even with a very large radius", () => {
     const world = new World(0, 48)
     const data = oneSectionBiomes((writer) => writeBiomeContainer(writer, [0], [], 0))
