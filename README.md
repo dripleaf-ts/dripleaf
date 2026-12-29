@@ -23,28 +23,7 @@ The example joins as `DripleafBot`, prints chat and health, and says hello on sp
 
 To try Microsoft device-code auth instead, set `MS=1` before running the same command. Follow the device-code instructions printed by the auth flow and complete sign-in with an account that can join the server. The example caches refresh tokens at `~/.cache/dripleaf/microsoft.json`; treat that file as a credential and do not share it. `MC_USERNAME` only controls the offline account name and has no effect with Microsoft auth.
 
-### Install from Git in your own project
-
-From the root of your Bun project's Git repository, add Dripleaf as a submodule:
-
-```sh
-git submodule add https://github.com/dripleaf-ts/dripleaf.git vendor/dripleaf
-```
-
-Merge these entries into your project's `package.json`, keeping any existing workspaces and dependencies:
-
-```json
-{
-  "workspaces": ["vendor/dripleaf/packages/*"],
-  "dependencies": {
-    "dripleaf": "workspace:*"
-  }
-}
-```
-
-Run `bun install`, then `import { createBot } from "dripleaf"`. Bun links Dripleaf and its sibling packages from the checked-out source. Use the same `workspace:*` dependency syntax if you also import a package like `@dripleaf/protocol` directly.
-
-Commit the submodule pointer and Bun lockfile with your project. On a fresh clone, use `git clone --recurse-submodules` or run `git submodule update --init` before `bun install`. The committed pointer pins the Dripleaf version. A plain Git URL dependency points at the private workspace root, so it does not install the bot package directly.
+The example imports `dripleaf`, whose workspace package depends on other `@dripleaf/*` workspace packages. In this checkout, `bun install` links all of them. `bun add dripleaf` (or `bun add @dripleaf/client`) in another project works only if that package and its dependencies are available from your configured registry; the repository's workspace setup is not itself a published install. The snippets below show API usage, but assume they are placed in a project that can resolve `dripleaf`.
 
 ### What an action returning means
 
