@@ -2,6 +2,8 @@
 
 A Minecraft bot library. Typed, event driven, and small enough to read: world, entities, inventory, physics, actions and plugins on top of a hand-written 26.3 protocol.
 
+Requires Bun 1.4.5 or newer. Install with `bun add dripleaf`. The example below expects a Minecraft Java 26.3 server that allows offline players.
+
 ```ts
 import { createBot } from "dripleaf"
 
@@ -11,4 +13,4 @@ bot.on("message", (message) => console.log(message.text))
 await bot.connect()
 ```
 
-No protocol library underneath, no generated schema at runtime. Packets are classes, events are typed, and plugins are just functions. The repository README has the full API; `docs/` has the architecture and plugin notes.
+See the [project README](https://github.com/dripleaf-ts/dripleaf#readme) for Microsoft sign-in and more bot examples, or the [bot API guide](https://github.com/dripleaf-ts/dripleaf/blob/main/docs/api.md) for details.
