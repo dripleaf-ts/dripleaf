@@ -16,7 +16,7 @@
     },
     "examples/offline-bot": {
       "name": "@dripleaf/example-offline-bot",
-      "version": "0.1.0",
+      "version": "0.0.1",
       "dependencies": {
         "@dripleaf/auth": "workspace:*",
         "dripleaf": "workspace:*",
@@ -24,11 +24,11 @@
     },
     "packages/auth": {
       "name": "@dripleaf/auth",
-      "version": "0.1.0",
+      "version": "0.0.1",
     },
     "packages/bot": {
       "name": "dripleaf",
-      "version": "0.1.0",
+      "version": "0.0.1",
       "dependencies": {
         "@dripleaf/auth": "workspace:*",
         "@dripleaf/client": "workspace:*",
@@ -39,11 +39,11 @@
     },
     "packages/chat": {
       "name": "@dripleaf/chat",
-      "version": "0.1.0",
+      "version": "0.0.1",
     },
     "packages/client": {
       "name": "@dripleaf/client",
-      "version": "0.1.0",
+      "version": "0.0.1",
       "dependencies": {
         "@dripleaf/auth": "workspace:*",
         "@dripleaf/protocol": "workspace:*",
@@ -51,11 +51,11 @@
     },
     "packages/codec": {
       "name": "@dripleaf/codec",
-      "version": "0.1.0",
+      "version": "0.0.1",
     },
     "packages/components": {
       "name": "@dripleaf/components",
-      "version": "0.1.0",
+      "version": "0.0.1",
       "dependencies": {
         "@dripleaf/codec": "workspace:*",
         "@dripleaf/nbt": "workspace:*",
@@ -64,14 +64,14 @@
     },
     "packages/nbt": {
       "name": "@dripleaf/nbt",
-      "version": "0.1.0",
+      "version": "0.0.1",
       "dependencies": {
         "@dripleaf/codec": "workspace:*",
       },
     },
     "packages/protocol": {
       "name": "@dripleaf/protocol",
-      "version": "0.1.0",
+      "version": "0.0.1",
       "dependencies": {
         "@dripleaf/chat": "workspace:*",
         "@dripleaf/codec": "workspace:*",
@@ -82,7 +82,7 @@
     },
     "packages/registry": {
       "name": "@dripleaf/registry",
-      "version": "0.1.0",
+      "version": "0.0.1",
     },
   },
   "packages": {

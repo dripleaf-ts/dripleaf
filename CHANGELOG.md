@@ -4,7 +4,7 @@
 
 - Breaking: registries are now objects (`Items`, `Blocks`, `BlockStates`, `EntityTypes`, `Biomes`, `Attributes`, `MobEffects`, `Menus`, `Particles`, `ComponentTypes`, `MetadataLayouts`) with `byId`/`byName`/`all` lookups instead of flat name arrays and lookup functions.
 
-## 0.1.0
+## 0.0.1
 
 First usable release.
 

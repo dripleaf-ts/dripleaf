@@ -11,7 +11,7 @@ bash scripts/package-smoke.sh
 bash scripts/integration.sh
 ```
 
-Pack with Bun so `workspace:*` dependencies become release versions. Publish those tarballs in dependency order, with the bot package last. For the initial `0.1.0` release:
+Pack with Bun so `workspace:*` dependencies become release versions. Publish those tarballs in dependency order, with the bot package last. For the initial `0.0.1` release:
 
 ```sh
 set -e
@@ -24,9 +24,9 @@ for package in auth chat codec registry nbt components protocol client bot; do
 done
 
 for package in auth chat codec registry nbt components protocol client; do
-  npm publish "$artifacts/dripleaf-$package-0.1.0.tgz" --access public --registry https://registry.npmjs.org
+  npm publish "$artifacts/dripleaf-$package-0.0.1.tgz" --access public --registry https://registry.npmjs.org
 done
-npm publish "$artifacts/dripleaf-0.1.0.tgz" --access public --registry https://registry.npmjs.org
+npm publish "$artifacts/dripleaf-0.0.1.tgz" --access public --registry https://registry.npmjs.org
 ```
 
 If publishing stops partway through, check which exact versions are already on npm before resuming. npm does not let you replace a published version.
@@ -35,8 +35,8 @@ Verify the public install in a fresh directory, without adding the scoped depend
 
 ```sh
 cd "$(mktemp -d)"
-bun add dripleaf@0.1.0
+bun add dripleaf@0.0.1
 bun -e 'import { createBot, MicrosoftAuth } from "dripleaf"; if (typeof MicrosoftAuth !== "function") throw new Error("missing auth export"); createBot({ host: "localhost", username: "Smoke" }).quit()'
 ```
 
-After that passes, tag the release commit `v0.1.0` and create the corresponding GitHub release.
+After that passes, tag the release commit `v0.0.1` and create the corresponding GitHub release.
