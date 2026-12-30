@@ -1,8 +1,37 @@
 import { describe, expect, test } from "bun:test"
+import { Socket } from "node:net"
+import { PlayServerboundClientTickEndPacket } from "@dripleaf/protocol"
 import { OfflineAuth } from "../packages/auth/src/index"
 import { Bot } from "../packages/bot/src/bot"
 
 describe("bot connection state", () => {
+  test("emits completed ticks and waits for future ticks with physics disabled", async () => {
+    const bot = new Bot({ host: "localhost", physics: false })
+    const socket = new Socket()
+    bot.socket = socket
+    bot.spawned = true
+    let sent = 0
+    let ticks = 0
+    bot.connection.send = (packet) => {
+      if (packet instanceof PlayServerboundClientTickEndPacket) sent++
+    }
+    bot.on("tick", () => {
+      ticks++
+      expect(sent).toBe(ticks)
+    })
+    bot.startPhysics()
+    try {
+      await bot.waitForTicks(2, { timeout: 1_000 })
+      expect(ticks).toBe(2)
+      const pending = bot.waitForTicks()
+      bot.events.emit("end", {})
+      await expect(pending).rejects.toThrow("connection closed")
+    } finally {
+      bot.stopPhysics()
+      socket.destroy()
+    }
+  })
+
   test("batches movement controls while keeping sprint transitions", () => {
     const bot = new Bot({ host: "localhost", auth: new OfflineAuth("MovementBot"), physics: false })
     const sent: unknown[] = []

@@ -190,6 +190,8 @@ Command suggestion packets remain available through typed packet listeners (`onP
 
 The bot simulates movement at 20 Hz by default. Set `physics: false` to turn off local player and vehicle simulation. The bot still applies server position updates and sends protocol tick-end packets.
 
+`bot.on("tick", listener)` runs after each completed client tick, including when `physics: false`. This is the bot's local tick, not a server acknowledgment. Use `await bot.waitForTicks(5)` to wait for five future ticks, or omit the count to wait for one. The wait rejects on disconnect, abort, or timeout (30 seconds by default); pass `{ signal, timeout }` as the second argument to override cancellation or timing.
+
 - `bot.movement.setControls({ forward: true, sprint: true })` — update any of `forward`, `backward`, `left`, `right`, `jump`, `sprint`, and `sneak` in one player-input packet.
 - `bot.movement.clearControls()` — release all controls.
 - `bot.look(yaw, pitch)` / `bot.lookAt(point)` — set view (pitch clamped to ±90).

@@ -179,6 +179,7 @@ export interface ClientEvents {
   registry: { id: string; entries: RegistryEntry[] }
   configurationStart: void
   configurationEnd: void
+  tick: void
   dialog: Dialog | null
   spawn: PlayLogin & { dimension: { name: string; minY: number; height: number } }
   position: PositionUpdate
