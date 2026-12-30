@@ -829,11 +829,20 @@ export class Bot extends Client {
     return view
   }
 
+  async waitForTicks(count = 1, options: { timeout?: number; signal?: AbortSignal } = {}): Promise<void> {
+    if (!Number.isSafeInteger(count) || count < 0) throw new RangeError("tick count must be a non-negative integer")
+    if (options.signal?.aborted) throw options.signal.reason
+    if (count === 0) return
+    await this.waitFor("tick", { ...options, predicate: () => --count === 0 })
+  }
+
   startPhysics(): void {
     if (this.tickTimer) return
     this.tickTimer = setInterval(() => {
+      if (!this.spawned || !this.socket || this.socket.destroyed) return
       try {
         this.tick()
+        this.events.emit("tick", undefined)
       } catch (error) {
         this.events.emit("error", error as Error)
       }
@@ -931,7 +940,6 @@ export class Bot extends Client {
   }
 
   private tick(): void {
-    if (!this.spawned || !this.socket || this.socket.destroyed) return
     if (this.tickVehicle()) {
       combatTick(this.combat)
       this.connection.send(new PlayServerboundClientTickEndPacket(undefined))
